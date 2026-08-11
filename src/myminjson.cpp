@@ -35,49 +35,102 @@ static std::string JSON_strdup(const std::string_view str)
 	return src;
 }
 //解析JSON数字字符串
-static const std::string_view parse_number(m_JSON &item, const std::string_view num)
+
+
+size_t parse_number(std::string_view input, size_t pos, m_JSON& node, size_t& err_pos)
 {
-	if (num.empty())return num;
-	double n = 0, sign = 1, scale = 0;
-	int esign = 1, escale = 0;
-	size_t i = 0;
-	if (i<num.size()&&num[i] == '-')
-		sign = -1, i++;
-	if (i < num.size() && num[i] == '0')
+	err_pos = input.size();
+	size_t i = pos;
+
+	if (i >= input.size())
 	{
-		i++;
-		if (i < num.size() && num[i] >= '0' && num[i] <= '9')
-			return num;
+		err_pos = pos;
+		return std::string_view::npos;
 	}
-	if (i < num.size() && num[i] >= '1' && num[i] <= '9')
+
+	double n = 0.0, sign = 1.0, scale = 0.0;
+	int esign = 1;
+	int escale = 0;
+
+	// 负号
+	if (i < input.size() && input[i] == '-')
 	{
-		while (i < num.size() && num[i] >= '0' && num[i] <= '9') {
-			n = (n * 10) + (num[i++] - '0');
+		sign = -1.0;
+		++i;
+	}
+
+	// 整数部分
+	if (i < input.size() && input[i] == '0')
+	{
+		++i;
+		// 0后面不能跟数字，如 0123 是非法JSON数字
+		if (i < input.size() && input[i] >= '0' && input[i] <= '9')
+		{
+			err_pos = i;
+			return std::string_view::npos;
 		}
 	}
-	if (i<num.size()-1&&num[i] == '.' && num[i + 1] >= '0' && num[i + 1] <= '9')
-		do n = (n * 10) + (num[i++] - '0'), scale--;
-	while (num[i] >= '0' && num[i] <= '9');
-	if (num[i] == 'e' || num[i] == 'E')
+	else if (i < input.size() && input[i] >= '1' && input[i] <= '9')
 	{
-		i++;
-		if (i < num.size() && num[i] == '+')
-			i++;
-		else if (i < num.size() && num[i] == '-')
+		while (i < input.size() && input[i] >= '0' && input[i] <= '9')
+		{
+			n = (n * 10.0) + (input[i] - '0');
+			++i;
+		}
+	}
+	else
+	{
+		// 既不是0也不是1‑9，数字格式错误
+		err_pos = i;
+		return std::string_view::npos;
+	}
+
+	// 小数部分 .xxx
+	if (i + 1 < input.size() && input[i] == '.' && input[i + 1] >= '0' && input[i + 1] <= '9')
+	{
+		++i; // 跳过 '.'
+		while (i < input.size() && input[i] >= '0' && input[i] <= '9')
+		{
+			n = (n * 10.0) + (input[i] - '0');
+			scale -= 1.0;
+			++i;
+		}
+	}
+
+	// 指数 e E
+	if (i < input.size() && (input[i] == 'e' || input[i] == 'E'))
+	{
+		++i;
+		esign = 1;
+		if (i < input.size() && input[i] == '+')
+		{
+			++i;
+		}
+		else if (i < input.size() && input[i] == '-')
 		{
 			esign = -1;
-			i++;
+			++i;
 		}
-		while (i < num.size() && num[i] >= '0' && num[i] <= '9')
+		// 指数必须至少有一位数字
+		if (!(i < input.size() && input[i] >= '0' && input[i] <= '9'))
 		{
-			escale = escale * 10 + (num[i] - '0');
-			i++;
+			err_pos = i;
+			return std::string_view::npos;
+		}
+		escale = 0;
+		while (i < input.size() && input[i] >= '0' && input[i] <= '9')
+		{
+			escale = escale * 10 + (input[i] - '0');
+			++i;
 		}
 	}
-	n = sign * n *std:: pow(10.0, (scale + esign*escale));
 
-	item.set_number(n);
-	return num.substr(i);
+	// 计算最终数值
+	n = sign * n * std::pow(10.0, scale + esign * escale);
+	node.set_number(n);
+
+	// 返回解析完成后下一个字符的下标
+	return i;
 }
 
 /* 计算大于等于 x 的最小 2 的幂次（用于动态缓冲区扩容）
@@ -288,4 +341,238 @@ size_t parse_string(std::string_view input, size_t pos, m_JSON& node, size_t& er
 	node.set_string(out_buf);
 	return pos;
 
+}
+
+/*将普通的c字符串转换成json格式（添加双引号并转义特殊字符）
+参数：str原字符串
+返回转换后的字符串*/
+std::string print_string_ptr(std::string_view str)
+{
+	bool need_space = false;//判断是否需要转义
+	for (unsigned ch : str)
+	{
+		if (ch < 32 || ch == '"' || ch == '\\')//需要转义的条件
+		{
+			need_space = true;
+			break;
+		}
+	}
+	if (!need_space)//如果不需要则直接拼
+	{
+		//快速路径：没有转义，直接拼接 "str"
+		std::string out;
+		out.reserve(str.size() + 2);
+		out.push_back('"');
+		out.append(str);
+		out.push_back('"');
+		return out;
+	}
+	std::string out;
+	out.reserve(str.size());//分配内存
+	out.push_back('"');//提前打印左边“
+	for (unsigned char ch : str)
+	{
+		if (ch > 31 && ch != '"' && ch != '\\')//不需要转义
+			out.push_back(static_cast<char>(ch));
+		else
+		{
+			switch (ch)
+			{
+			case '\\': out.append(R"(\\)"); break;
+			case '"':  out.append(R"(\")"); break;
+			case '\b': out.append(R"(\b)"); break;
+			case '\f': out.append(R"(\f)"); break;
+			case '\n': out.append(R"(\n)"); break;
+			case '\r': out.append(R"(\r)"); break;
+			case '\t': out.append(R"(\t)"); break;
+			default:
+				out.append("\\u{:04x}",static_cast<unsigned int>(ch));
+				break;
+			}
+		}
+	}
+	out.push_back('"');
+	return out;
+}
+
+///跳过空格 \t \r \n，返回新pos
+size_t skip(std::string_view input, size_t pos)
+{
+	while (pos < input.size() && std::isspace(static_cast<unsigned char>(input[pos])))
+	{
+		pos++;
+	}
+	return pos;
+}
+//解析数组
+size_t parse_array(std::string_view input, size_t pos, m_JSON& node, size_t err_pos)
+{
+	err_pos = input.size();//初始化错误位置
+	if (pos > input.size())//大于界限则直接退出
+	{
+		err_pos = pos;
+		return std::string_view::npos;
+	}
+	if (input[pos] != '[')//json语法
+	{
+		err_pos = pos;
+		return std::string_view::npos;
+	}
+	node.set_array();
+	pos++;
+	while (pos < input.size() && std::isspace(static_cast<unsigned char>(input[pos])))//isspace判断空白
+		//只要还没读到字符串末尾，并且当前字符属于空白字符，就把位置往后移动一位；直到碰到非空白字符停下来。
+		pos++;
+	if (pos < input.size() && input[pos] == ']')
+	{
+		pos++;
+		return pos;
+	}
+	while (true)
+	{
+		m_JSON& child_node = node.emplace_child();
+		pos = parse_value(input, pos, node, err_pos);
+		if (pos == std::string_view::npos)//如果为空size_t为无符号不能写<0
+		{
+			return std::string_view::npos;//找不到、无效位置、解析失败 代表值-1
+		}
+		while (pos < input.size() && std::isspace(static_cast<unsigned char>(input[pos])))
+			pos++;
+		if (pos >= input.size())
+		{
+			err_pos = pos;
+			return std::string_view::npos;
+		}
+
+		// 遇到右括号，数组结束
+		if (input[pos] == ']')
+		{
+			pos++;
+			break;//读取结束
+		}
+		if (input[pos] != ',')
+		{
+			err_pos = pos;
+			return std::string_view::npos;
+		}
+		pos++;
+		while (pos < input.size() && std::isspace(static_cast<unsigned char>(input[pos])))
+			pos++;
+	}
+	return pos;
+}
+//解析json对象
+size_t parse_object(std::string_view input, size_t pos, m_JSON& node, size_t err_pos)
+{
+	err_pos = input.size();
+	if (pos >= input.size())
+	{
+		err_pos = pos;
+		return std::string_view::npos;
+		//npos = (size_t)-1，不是真的 - 1，是无符号溢出后的超大数字，用来标记：无效位置、解析失败、查找不到。
+	}
+	if (input[pos] != '{')
+	{
+		err_pos = pos;
+		return std::string_view::npos;
+	}
+	node.set_object();
+	pos++;
+	while (pos < input.size() && std::isspace(static_cast<unsigned char>(input[pos])))
+		pos++;
+	if (pos < input.size() && input[pos] == '}')
+	{
+		pos++;
+		return pos;
+	}
+	while (true)
+	{
+		m_JSON& child = node.emplace_child();
+		pos = parse_string(input, pos, child, err_pos);
+		if (pos == std::string::npos)
+			return std::string::npos;
+		pos = skip(input, pos);
+		if (pos >= input.size())
+		{
+			err_pos = pos;
+			return std::string_view::npos;
+		}
+		if (input[pos] != ':')
+		{
+			err_pos = pos;
+			return std::string_view::npos;
+		}
+		pos++;
+		pos = skip(input, pos);
+		pos = parse_value(input, pos, child, err_pos);
+		if (pos == std::string_view::npos)
+			return std::string_view::npos;
+		pos = skip(input, pos);
+		if (pos >= input.size())
+		{
+			err_pos = pos;
+			return std::string_view::npos;
+		}
+		if (input[pos] == '}')
+		{
+			pos++;
+			break;
+		}
+
+		//逗号分隔下一组键值对
+		if (input[pos] != ',')
+		{
+			err_pos = pos;
+			return std::string_view::npos;
+		}
+		pos++;
+		pos = skip(input, pos);
+	}
+	return pos;
+}
+//cJSON* cJSON_ParseWithOpts(const char* value, const char** return_parse_end, int require_null_terminated)
+
+
+
+//static const char* parse_value(cJSON* item, const char* value)
+
+size_t parse_value(std::string_view input, size_t pos, m_JSON& node, size_t& err_pos)
+{
+	err_pos = input.size();
+	if (pos > input.size())
+	{
+		err_pos = pos;
+		return std::string_view::npos;
+	}
+	if (input.substr(pos, 4) == "null")//如果为null跳过对应的位置数量
+	{
+		node.set_null();
+		return pos + 4;
+	}
+	if (input.substr(pos, 5) == "false")
+	{
+		node.set_bool(0);
+		return pos + 5;
+	}
+	if (input.substr(pos, 4) == "true")
+	{
+		node.set_bool(1);
+		return pos + 4;
+	}
+	if (input[pos] == '\"')//如果为“则为字符串开头
+	{
+		return parse_string(input, pos, node, err_pos);
+	}
+	if (input[pos] == '-' || std::isdigit(static_cast<unsigned char>(input[pos])))//判断字符是不是0~9 阿拉伯数字。
+	{
+		return parse_number(input, pos, node, err_pos);
+	}
+	if (input[pos] == '[')
+	{
+		return parse_array(input, pos, node, err_pos);
+	}
+	if (input[pos] == '{')
+	{
+		return parse_object(input, pos, node, err_pos);
+	}
 }

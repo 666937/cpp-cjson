@@ -53,10 +53,20 @@ public:
 		type = Type::String;
 		valuestring = std::move(s);
 	}
-	void emplace_child(std::unique_ptr<m_JSON>child)
+	void set_array()
 	{
-		if (child)
-			children.push_back(std::move(child));
+		type = Type::Array;
+
+	}
+	void set_object()
+	{
+		type = Type::Object;
+
+	}
+	m_JSON& emplace_child()
+	{
+		children.push_back(std::make_unique<m_JSON>());
+		return *children.back();
 	}
 	int getint()
 	{
@@ -65,6 +75,14 @@ public:
 	double getdouble()
 	{
 		return valuedouble;
+	}
+	std::vector < std::unique_ptr<m_JSON>> getchildren()
+	{
+		return children;
+	}
+	std::string getkey()
+	{
+		return key;
 	}
 	Type get_type() const noexcept { return type; }
 	double get_valuedouble() const noexcept { return valuedouble; }
