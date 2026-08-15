@@ -158,7 +158,7 @@ static char*ensure(std::string& buffer, size_t needed)
 }
 
 //将数字转换为字符串
-static std::string print_number(m_JSON& item,std::string &out)
+static void print_number(m_JSON& item,std::string &out)
 {
 	const int i = item.getint();
 	const double d = item.getdouble();
@@ -189,8 +189,11 @@ static std::string print_number(m_JSON& item,std::string &out)
 		}
 		out.append(buf);
 	}
-	return out;
+
 }
+
+
+
 
 //解析4个16进制字符，返回对应的整数值
 static std::uint16_t parse_hex4(std::string_view sv, bool& ok)
@@ -394,6 +397,11 @@ std::string print_string_ptr(std::string_view str)
 	out.push_back('"');
 	return out;
 }
+//
+static std::string print_string( std::string& out)
+{
+	return print_string_ptr(out);
+}
 
 ///跳过空格 \t \r \n，返回新pos
 size_t skip(std::string_view input, size_t pos)
@@ -534,8 +542,8 @@ size_t parse_object(std::string_view input, size_t pos, m_JSON& node, size_t err
 
 
 
-//static const char* parse_value(cJSON* item, const char* value)
 
+//解析任意json值
 size_t parse_value(std::string_view input, size_t pos, m_JSON& node, size_t& err_pos)
 {
 	err_pos = input.size();
@@ -575,4 +583,284 @@ size_t parse_value(std::string_view input, size_t pos, m_JSON& node, size_t& err
 	{
 		return parse_object(input, pos, node, err_pos);
 	}
+}
+
+//将 cJSON 节点转换为字符串（分发到具体类型的打印函数）
+static void print_value(m_JSON& item, int depth, int fmt, std::string& out);
+
+//打印json的数组，depth 只服务于格式化打印，对紧凑输出没有任何影响
+/*fmt = 0：紧凑模式，不换行、不加缩进
+输出示例：[123, "abc", { "a":1 }]
+fmt != 0：美化格式化，输出换行、缩进，方便人阅读*/
+static void print_array(m_JSON& item, int depth, int fmt, std::string& out)
+{
+	out += '[';//提前打印左边进行判断
+	const auto& children = item.getchildren();///获取children的全部节点
+	if (children.empty())
+	{//空数组打印[]
+		out += ']';
+		return;
+	}//lambda表达式来打印空格
+	auto indent = [&](int d)
+		{
+			for (int i = 0; i < d; i++)
+				out += "  ";
+
+		};
+	bool first = true;//打印，和\n条件第一个不用
+	for (const auto& child : children)
+	{//遍历访问children中的数组数据
+		if (!first)
+		{
+			out += ',';
+			if (fmt)out += '\n';
+		}
+		if (fmt)
+		{
+			indent(depth + 1);
+		}
+		print_value(*child, depth + 1, fmt, out);//通过递归打印
+		first = false;
+	}//如果只有一个节点
+	if (fmt)
+	{
+		out += '\n';
+		indent(depth);
+	}
+	out += ']';
+}
+
+//输出带转义、带双引号的字符串，用于对象key和string类型节点
+static void print_string_escaped(const std::string& s, std::string& out)
+{
+	out += '"';
+	for (char ch : s)
+	{
+		switch (ch)
+		{
+		case '"':  out += "\\\""; break;
+		case '\\': out += "\\\\"; break;
+		case '\n': out += "\\n";  break;
+		case '\r': out += "\\r";  break;
+		case '\t': out += "\\t";  break;
+		case '\b': out += "\\b";  break;
+		case '\f': out += "\\f";  break;
+		default:
+			out += ch;
+			break;
+		}
+	}
+	out += '"';
+}
+//打印json对象
+static void print_object(m_JSON& item, int depth, int fmt, std::string& out)
+{
+	out += '{';
+	const auto& children = item.getchildren();
+	if (children.empty())
+	{
+		out += '}';
+		return;
+	}
+	auto indent = [&](int d)
+		{
+			for (int i = 0; i < d; i++)
+			{
+				out += "  ";
+			}
+		};
+	if (fmt)
+	{
+		out += '\n';
+	}
+	bool first = true;
+	for (const auto& child : children)
+	{
+		if (!first)
+		{
+			out += ',';
+			if (fmt)
+				out += '\n';
+		}
+		if (fmt)
+		{
+			indent(depth + 1);
+		}
+		print_string_escaped(child->getkey(), out);
+		first = false;
+	}
+	if (fmt)
+	{
+		out += '\n';
+		indent(depth);
+	}
+	out += '}';
+}
+
+
+//将 cJSON 节点转换为字符串（分发到具体类型的打印函数）
+static void print_value(m_JSON& item, int depth, int fmt, std::string& out)
+{
+	using type = m_JSON::Type;
+	switch (item.get_type())
+	{
+	case type::Null:
+		out += "null";
+		break;
+	case type::False:
+		out += "false";
+		break;
+	case type::True:
+		out += "true";
+		break;
+	case type::Number:
+		print_number(item, out);
+		break;
+	case type::String:
+		print_string(out);
+		break;
+	case type::Array:
+		print_array(item, depth, fmt, out);
+		break;
+	case type::Object:
+		print_object(item, depth, fmt, out);
+		break;
+	default:
+		out += "null";
+		break;
+	}
+}
+//创建对应的值节点并改变type
+std::unique_ptr<m_JSON> JSON_CreateNull(void)
+{
+	auto item = std::make_unique<m_JSON>();
+	item->type = m_JSON::Type::Null;
+	return item;
+}
+
+std::unique_ptr<m_JSON> JSON_CreateTrue(void)
+{
+	auto item = std::make_unique<m_JSON>();
+	item->type = m_JSON::Type::True;
+	return item;
+}
+
+std::unique_ptr<m_JSON> JSON_CreateFalse(void)
+{
+	auto item = std::make_unique<m_JSON>();
+	item->type = m_JSON::Type::False;
+	return item;
+}
+
+std::unique_ptr<m_JSON> JSON_CreateBool(int b)
+{
+	auto item = std::make_unique<m_JSON>();
+	item->type = b ? m_JSON::Type::True : m_JSON::Type::False;
+	return item;
+}
+
+std::unique_ptr<m_JSON> JSON_CreateNumber(double num)
+{
+	auto item = std::make_unique<m_JSON>();
+	item->type = m_JSON::Type::Number;
+	item->valuedouble = num;
+	item->valueint = static_cast<int>(num);
+	return item;
+}
+
+std::unique_ptr<m_JSON> JSON_CreateString(const std::string& s)
+{
+	auto item = std::make_unique<m_JSON>();
+	item->type = m_JSON::Type::String;
+	item->valuestring = s; // std::string直接赋值，不需要strdup
+	return item;
+}
+
+std::unique_ptr<m_JSON> JSON_CreateArray(void)
+{
+	auto item = std::make_unique<m_JSON>();
+	item->type = m_JSON::Type::Array;
+	return item;
+}
+
+std::unique_ptr<m_JSON> JSON_CreateObject(void)
+{
+	auto item = std::make_unique<m_JSON>();
+	item->type = m_JSON::Type::Object;
+	return item;
+}/* 压缩json字符串：移除所有空白字符和c风格注释*/
+void JSON_Minify(std::string &json)
+{
+	size_t write_pos = 0;
+	size_t read_pos = 0;
+	const size_t len = json.size();//防溢出
+	while (read_pos < len)
+	{
+		char ch = json[read_pos];//跳过空格
+		if (ch == ' ' || ch == '\t' || ch == '\r' || ch == '\n')
+		{
+			read_pos++;
+		}
+		else if (ch == '/' && read_pos + 1 < len && json[read_pos + 1] == '/')//跳过//
+		{
+			while (read_pos < len && json[read_pos] != '\n')read_pos++;
+		}
+		else if (ch == '/' && read_pos + 1 < len && json[read_pos + 1] == '*')
+		{//跳过/**/
+			read_pos += 2;
+			while (read_pos + 1 < len && !(json[read_pos + 1] == '/' && json[read_pos] == '*'))
+				read_pos++;
+			read_pos += 2;
+		}
+		else if (ch == '"')
+		{//复制有效的内容并开辟空间
+			json[write_pos++] = json[read_pos++];
+			while (read_pos < len && json[read_pos] != '"')
+			{
+				// 转义字符 \ ，跳过下一个字符
+				if (json[read_pos] == '\\' && read_pos + 1 < len)
+				{
+					json[write_pos++] = json[read_pos++];
+				}
+				json[write_pos++] = json[read_pos++];
+			}
+			json[write_pos++] = json[read_pos++];
+		}else
+		{
+			json[write_pos++] = json[read_pos++];
+		}
+	}json.resize(write_pos);
+}
+//拷贝选择false浅拷贝，true深拷贝
+std::unique_ptr<m_JSON>duplicate(const m_JSON* item,bool recurse)
+{
+	if (!item)
+	{
+		return nullptr;
+	}
+
+	auto newitem=std::make_unique<m_JSON>();//auto newitem ⇒ std::unique_ptr<m_JSON> newitem
+	newitem->set_bool(false); // 占位，后面覆盖type
+	newitem->type = item->get_type();
+	newitem->valueint = item->get_valueint();
+	newitem->valuedouble = item->get_valuedouble();
+	newitem->valuestring = item->getstring();
+	newitem->key = item->getkey();
+	if (!recurse)
+	{
+		return newitem;
+	}
+	const auto& src_children = item->children; // 访问私有成员，需要友元
+	for (const auto& child : src_children)
+	{
+		auto sub_copy = duplicate(child.get(), true);//child.get() → 返回裸指针 const m_JSON*
+		if (!sub_copy)
+		{
+			// unique_ptr自动释放已经分配的节点，不需要手动销毁
+			return nullptr;
+		}
+		newitem->children.push_back(std::move(sub_copy));
+	}
+
+	return newitem;
 }

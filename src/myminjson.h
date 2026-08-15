@@ -27,7 +27,16 @@ private:
 	double valuedouble = 0.0;
 	std::string key;
 public:
-	
+	void set_key(std::string s)
+	{
+		type = Type::String;
+		key = std::move(s);
+	}
+	void set_valueint(int value)
+	{
+		type = Type::Number;
+		valueint = value;
+	}
 	void set_number(double dval)
 	{
 		type = Type::Number;
@@ -76,11 +85,16 @@ public:
 	{
 		return valuedouble;
 	}
-	std::vector < std::unique_ptr<m_JSON>> getchildren()
+	const std::vector<std::unique_ptr<m_JSON>>& getchildren() const
 	{
 		return children;
 	}
-	std::string getkey()
+	std::string getstring()const
+	{
+		return valuestring;
+	}
+
+	std::string getkey()const
 	{
 		return key;
 	}
@@ -92,6 +106,15 @@ public:
 	m_JSON& operator=(const m_JSON&) = delete;
 	m_JSON(m_JSON&&) = default;
 	m_JSON& operator=(m_JSON&&) = default;
+	friend std::unique_ptr<m_JSON>duplicate(const m_JSON* item, bool recurse);
+	friend std::unique_ptr<m_JSON> JSON_CreateNull(void);
+	friend std::unique_ptr<m_JSON> JSON_CreateTrue(void);
+	friend std::unique_ptr<m_JSON> JSON_CreateFalse(void);
+	friend std::unique_ptr<m_JSON> JSON_CreateBool(int b);
+	friend std::unique_ptr<m_JSON> JSON_CreateNumber(double num);
+	friend std::unique_ptr<m_JSON> JSON_CreateString(const std::string& s);
+	friend std::unique_ptr<m_JSON> JSON_CreateArray(void);
+	friend std::unique_ptr<m_JSON> JSON_CreateObject(void);
 };
 extern m_JSON* cJSON_Parse(const std::string value);
 extern std::string JSON_Print(m_JSON* item);
@@ -109,14 +132,6 @@ extern m_JSON* JSON_GetObjectItem(m_JSON* object, const std::string str);
 extern const std::string*JSON_GetErrorPtr();
 
 
-extern m_JSON* JSON_CreateNull(void);
-extern m_JSON* JSON_CreateTrue(void);
-extern m_JSON* JSON_CreateFalse(void);
-extern m_JSON* JSON_CreateBool(int b);
-extern m_JSON* JSON_CreateNumber(double num);
-extern m_JSON* JSON_CreateString(const char* string);
-extern m_JSON* JSON_CreateArray(void);
-extern m_JSON* JSON_CreateObject(void);
 
 
 extern m_JSON* JSON_CreateIntArray(const int* numbers, int count);
