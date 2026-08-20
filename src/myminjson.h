@@ -85,6 +85,11 @@ public:
 	{
 		return valuedouble;
 	}
+	std::vector<std::unique_ptr<m_JSON>>& getchildren()
+	{
+		return children;
+	}
+
 	const std::vector<std::unique_ptr<m_JSON>>& getchildren() const
 	{
 		return children;
@@ -116,55 +121,52 @@ public:
 	friend std::unique_ptr<m_JSON> JSON_CreateArray(void);
 	friend std::unique_ptr<m_JSON> JSON_CreateObject(void);
 };
-extern m_JSON* cJSON_Parse(const std::string value);
-extern std::string JSON_Print(m_JSON* item);
-
-extern std::string JSON_PrintUnformatted(m_JSON* item);
-
-extern std::string JSON_PrintBuffered(m_JSON* item, int prebuffer, int fmt);
-
-extern int JSON_GetArraySize(m_JSON* array);
-
-extern m_JSON* JSON_GetArrayItem(m_JSON* array, int item);
-
-extern m_JSON* JSON_GetObjectItem(m_JSON* object, const std::string str);
-
+//解析任意json值
+extern size_t parse_value(std::string_view input, size_t pos, m_JSON& node, size_t& err_pos);
+//将 cJSON 节点转换为字符串（分发到具体类型的打印函数）
+extern  void print_value(m_JSON& item, int depth, int fmt, std::string& out);
+//获得数组长度vector
+extern size_t JSON_GetArraySize(m_JSON* array);
+//获得特定的节点
+extern const m_JSON* get_array_item(const m_JSON* children, size_t idx);
+//获得特定的节点内容按键名查找
+extern const m_JSON* get_object_item(const m_JSON* children, std::string_view key);
+//取地址后再转换为实际值
 extern const std::string*JSON_GetErrorPtr();
+/* 从整型数组创建 JSON 数组 */
+extern std::unique_ptr<m_JSON>CreateIntArray(const int* number, int count);
+/* 从单精度浮点数组创建 JSON 数组 */
+extern std::unique_ptr<m_JSON>CreateFloatArray(const float* numbers, int count);
+/* 从双精度浮点数组创建 JSON 数组 */
+extern std::unique_ptr<m_JSON>CreateDoubleArray(const double* numbers, int count);
+/* 从字符串数组创建 JSON 数组 */
+extern std::unique_ptr<m_JSON>CreateStringArray(const std::string* numbers, int count);
+
+// array节点追加子节点，接管item所有权添加节点到尾部
+extern void add_item_to_array(m_JSON* children, std::unique_ptr<m_JSON> item);
+//添加节点到对象尾部
+extern void add_item_to_object(m_JSON* children, std::string key, std::unique_ptr<m_JSON>item);
+//在指定位置插入
+extern void insert_item_in_array(m_JSON* children, size_t idx, std::unique_ptr<m_JSON> newitem);
 
 
+//把元素从vector中移除移除idx项
+extern std::unique_ptr<m_JSON> detach_item_from_array(m_JSON* children, size_t idx);
+//删除第idx项然后释放
+extern void delete_item_from_array(m_JSON* children, size_t idx);
+//删除idx项然后返回idx项
+extern std::unique_ptr<m_JSON>detach_item_from_object(m_JSON* children, std::string_view key);
+//根据key进行删除
+extern void delete_item_from_object(m_JSON* children, std::string_view key);
+//旧元素被 erase 自动销毁，传入新节点
+extern void replace_item_in_array(m_JSON* children, size_t idx, std::unique_ptr<m_JSON> newitem);
+//找到配对的key然后插入newitem到对应节点
+extern void replace_item_in_object(m_JSON* children, std::string key, std::unique_ptr<m_JSON> newitem);
 
-
-extern m_JSON* JSON_CreateIntArray(const int* numbers, int count);
-extern m_JSON* JSON_CreateFloatArray(const float* numbers, int count);
-extern m_JSON* JSON_CreateDoubleArray(const double* numbers, int count);
-extern m_JSON* JSON_CreateStringArray(const char** strings, int count);
-
-
-extern void JSON_AddItemToArray(m_JSON* array, m_JSON* item);
-extern void	JSON_AddItemToObject(m_JSON* object, const std::string str, m_JSON* item);
-extern void	JSON_AddItemToObjectCS(m_JSON* object, const std::string str, m_JSON* item);
-
-extern void JSON_AddItemReferenceToArray(m_JSON* array, m_JSON* item);
-extern void	JSON_AddItemReferenceToObject(m_JSON* object, const std::string str, m_JSON* item);
-
-
-extern m_JSON* JSON_DetachItemFromArray(m_JSON* array, int which);
-extern void   JSON_DeleteItemFromArray(m_JSON* array, int which);
-extern m_JSON* JSON_DetachItemFromObject(m_JSON* object, const std::string str);
-extern void   JSON_DeleteItemFromObject(m_JSON* object, const std::string str);
-
-
-extern void JSON_InsertItemInArray(m_JSON* array, int which, m_JSON* newitem);
-extern void JSON_ReplaceItemInArray(m_JSON* array, int which, m_JSON* newitem);
-extern void JSON_ReplaceItemInObject(m_JSON* object, const std::string str, m_JSON* newitem);
-
-
-extern m_JSON* JSON_Duplicate(m_JSON* item, int recurse);
-
-
-extern m_JSON* JSON_ParseWithOpts(const std::string value, const char** return_parse_end, int require_null_terminated);
-
-extern void JSON_Minify(char* json);
+//拷贝选择false浅拷贝，true深拷贝
+extern std::unique_ptr<m_JSON>duplicate(const m_JSON* item, bool recurse);
+/* 压缩json字符串：移除所有空白字符*/
+extern void JSON_Minify(std::string& json);
 
 #define JSON_AddNullToObject(object,name)		JSON_AddItemToObject(object, name, cJSON_CreateNull())
 #define JSON_AddTrueToObject(object,name)		JSON_AddItemToObject(object, name, cJSON_CreateTrue())

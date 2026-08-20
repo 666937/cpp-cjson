@@ -788,7 +788,209 @@ std::unique_ptr<m_JSON> JSON_CreateObject(void)
 	auto item = std::make_unique<m_JSON>();
 	item->type = m_JSON::Type::Object;
 	return item;
-}/* 压缩json字符串：移除所有空白字符和c风格注释*/
+}
+//获得数组长度vector
+size_t JSON_GetArraySize(const m_JSON* array)
+{
+	if (array == nullptr)
+		return 0;
+	if (array->get_type() != m_JSON::Type::Array)
+		return 0;
+	return array->getchildren().size();
+}
+//获得特定的节点
+const m_JSON* get_array_item( const m_JSON* children, size_t idx)
+{
+	if (children == nullptr) return nullptr;
+	if (children->get_type() != m_JSON::Type::Array) return nullptr;
+	if (idx >= children->getchildren().size()) return nullptr;
+	return children->getchildren()[idx].get();
+}
+//获得特定的节点内容按键名查找
+const m_JSON* get_object_item(const m_JSON* children, std::string_view key)
+{
+	if (children == nullptr) return nullptr;
+	if (children->get_type() != m_JSON::Type::Object) return nullptr;
+	for (const auto& child : children->getchildren())
+	{
+		if (child->getkey() == key)
+			return child.get();
+	}
+	return nullptr;
+}
+// array节点追加子节点，接管item所有权添加节点到尾部
+void add_item_to_array(m_JSON* children, std::unique_ptr<m_JSON> item)
+{
+	if (children == nullptr) return;
+	if (children->get_type() != m_JSON::Type::Array) return;
+	children->getchildren().push_back(std::move(item));
+}
+//添加节点到对象尾部
+void add_item_to_object(m_JSON*children,std::string key, std::unique_ptr<m_JSON>item)
+{
+	if (children->get_type() != m_JSON::Type::Object)return;
+	item->set_key(std::move(key));//先设置键值
+	children->getchildren().push_back(std::move(item));//在放到尾部并转交控制权
+}
+//把元素从vector中移除移除idx项
+std::unique_ptr<m_JSON> detach_item_from_array(m_JSON* children, size_t idx)
+{
+	if (children == nullptr) return nullptr;
+	if (children->get_type() != m_JSON::Type::Array) return nullptr;
+	auto& vec = children->getchildren();
+	if (idx >= vec.size()) return nullptr;
+
+	auto out = std::move(vec[idx]);//需要move不然erase直接删除了idx项内存
+	vec.erase(vec.begin() + idx);//idx项被删除
+	return out;   //返回idx项的控制权
+}
+//删除第idx项然后释放
+void delete_item_from_array(m_JSON* children, size_t idx)
+{
+	if (children == nullptr)return;
+	if (children->get_type() != m_JSON::Type::Array)return;
+	auto& vec = children->getchildren();
+	if (idx >= vec.size())return;
+	vec.erase(vec.begin() + idx);
+}
+//删除idx项然后返回idx项
+std::unique_ptr<m_JSON>detach_item_from_object(m_JSON* children, std::string_view key)
+{
+	if (children == nullptr)return nullptr;
+	if (children->get_type() != m_JSON::Type::Object)return;
+	auto& vec = children->getchildren();
+	for (size_t i = 0; i < vec.size(); ++i)
+	{
+		if (vec[i]->getkey() == key)//key为符合标志
+		{
+			auto out = std::move(vec[i]);
+			vec.erase(vec.begin() + i);
+			return out;
+		}
+	}
+	return nullptr;
+}
+//根据key进行删除
+void delete_item_from_object(m_JSON* children, std::string_view key)
+{
+	if (children == nullptr) return;
+	if (children->get_type() != m_JSON::Type::Object) return;
+	auto& vec = children->getchildren();
+	for (size_t i = 0; i < vec.size(); ++i)
+	{
+		if (vec[i]->getkey() == key)//符合然后删除
+		{
+			vec.erase(vec.begin() + i);//等价与vec【i】
+			return;
+		}
+	}
+}
+//在指定位置插入
+void insert_item_in_array(m_JSON* children, size_t idx, std::unique_ptr<m_JSON> newitem)
+{
+	if (children == nullptr) return;
+	if (children->get_type() != m_JSON::Type::Array) return;
+	auto& vec = children->getchildren();
+	if (idx > vec.size())
+	{
+		vec.push_back(std::move(newitem));
+	}
+	else//insert第一个参数为插入位置，第二个参数为插入内容后面的往后移一位
+	{
+		vec.insert(vec.begin() + idx, std::move(newitem));
+	}
+}
+//旧元素被 erase 自动销毁，传入新节点
+void replace_item_in_array(m_JSON* children, size_t idx, std::unique_ptr<m_JSON> newitem)
+{
+	if (children == nullptr) return;
+	if (children->get_type() != m_JSON::Type::Array) return;
+	auto& vec = children->getchildren();
+	if (idx >= vec.size()) return;
+	vec[idx] = std::move(newitem);
+}
+//找到配对的key然后插入newitem到对应节点
+void replace_item_in_object(m_JSON* children, std::string key, std::unique_ptr<m_JSON> newitem)
+{
+	if (children == nullptr) return;
+	if (children->get_type() != m_JSON::Type::Object) return;
+	auto& vec = children->getchildren();
+	for (size_t i = 0; i < vec.size(); ++i)
+	{
+		if (vec[i]->getkey() == key)
+		{
+			newitem->set_key(std::move(key));
+			replace_item_in_array(children, i, std::move(newitem));
+			return;
+		}
+	}
+}
+/* 从整型数组创建 JSON 数组 */
+std::unique_ptr<m_JSON>CreateIntArray(const int* number, int count)
+{
+	std::unique_ptr<m_JSON>a = JSON_CreateArray();
+	if (!a || number == nullptr || count <= 0)
+	{
+		return a;
+	}
+	for (int i = 0; i < count; i++)
+	{
+		auto n = JSON_CreateNumber(number[i]);
+		a->getchildren().push_back( std::move(n));
+
+	}
+	return a;
+}
+/* 从单精度浮点数组创建 JSON 数组 */
+std::unique_ptr<m_JSON>CreateFloatArray(const float* numbers, int count)
+{
+	std::unique_ptr<m_JSON>a = JSON_CreateArray();
+	if (!a || numbers == nullptr || count <= 0)
+	{
+		return a;
+	}
+	for (int i = 0; i < count; i++)
+	{
+		auto n = JSON_CreateNumber(numbers[i]);
+		a->getchildren().push_back(std::move(n));
+
+	}
+	return a;
+}
+/* 从双精度浮点数组创建 JSON 数组 */
+std::unique_ptr<m_JSON>CreateDoubleArray(const double* numbers, int count)
+{
+	std::unique_ptr<m_JSON>a = JSON_CreateArray();
+	if (!a || numbers == nullptr || count <= 0)
+	{
+		return a;
+	}
+	for (int i = 0; i < count; i++)
+	{
+		auto n = JSON_CreateNumber(numbers[i]);
+		a->getchildren().push_back(std::move(n));
+
+	}
+	return a;
+}
+/* 从字符串数组创建 JSON 数组 */
+std::unique_ptr<m_JSON>CreateStringArray(const std::string* numbers, int count)
+{
+	std::unique_ptr<m_JSON>a = JSON_CreateArray();
+	if (!a || numbers == nullptr || count <= 0)
+	{
+		return a;
+	}
+	for (int i = 0; i < count; i++)
+	{
+		auto n = JSON_CreateString(numbers[i]);
+		a->getchildren().push_back(std::move(n));
+
+	}
+	return a;
+}
+
+/* 压缩json字符串：移除所有空白字符*/
 void JSON_Minify(std::string &json)
 {
 	size_t write_pos = 0;
@@ -839,7 +1041,7 @@ std::unique_ptr<m_JSON>duplicate(const m_JSON* item,bool recurse)
 		return nullptr;
 	}
 
-	auto newitem=std::make_unique<m_JSON>();//auto newitem ⇒ std::unique_ptr<m_JSON> newitem
+	auto newitem=std::make_unique<m_JSON>();//auto newitem  std::unique_ptr<m_JSON> newitem
 	newitem->set_bool(false); // 占位，后面覆盖type
 	newitem->type = item->get_type();
 	newitem->valueint = item->get_valueint();
@@ -853,7 +1055,7 @@ std::unique_ptr<m_JSON>duplicate(const m_JSON* item,bool recurse)
 	const auto& src_children = item->children; // 访问私有成员，需要友元
 	for (const auto& child : src_children)
 	{
-		auto sub_copy = duplicate(child.get(), true);//child.get() → 返回裸指针 const m_JSON*
+		auto sub_copy = duplicate(child.get(), true);//child.get()  返回裸指针 const m_JSON*
 		if (!sub_copy)
 		{
 			// unique_ptr自动释放已经分配的节点，不需要手动销毁
