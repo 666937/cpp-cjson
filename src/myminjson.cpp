@@ -224,8 +224,9 @@ static std::uint16_t parse_hex4(std::string_view sv, bool& ok)
 
 constexpr unsigned char firstByteMark[7] = { 0x00, 0x00, 0xC0, 0xE0, 0xF0, 0xF8, 0xFC };
 
-//
-size_t parse_string(std::string_view input, size_t pos, m_JSON& node, size_t& err_pos)
+//解析字符串
+template<typename T>
+size_t parse_string(std::string_view input, size_t pos,T&& node, size_t& err_pos)
 {
 	unsigned h = 0;
 	err_pos = input.size();//错误位置默认为输入的字符长度
@@ -239,7 +240,7 @@ size_t parse_string(std::string_view input, size_t pos, m_JSON& node, size_t& er
 	while (pos < input.size() && input[pos] != '"')//当空间长度满足而且不是““这样的格式
 	{
 		char ch = input[pos];//ch为”后的内容
-	if (ch != '\\')//不是/直接写入
+	if (ch != '\\')//不是\直接写入
 	{
 		out_buf.push_back(ch);
 		pos++;
@@ -260,6 +261,8 @@ size_t parse_string(std::string_view input, size_t pos, m_JSON& node, size_t& er
 			case 'n': out_buf.push_back('\n'); ++pos; break;
 			case 'r': out_buf.push_back('\r'); ++pos; break;
 			case 't': out_buf.push_back('\t'); ++pos; break;
+			case '\\': out_buf.push_back('\\'); ++pos; break;
+			case'\"':out_buf.push_back('\"'); ++pos; break;
 			case 'u':
 			{
 				++pos;
@@ -285,7 +288,7 @@ size_t parse_string(std::string_view input, size_t pos, m_JSON& node, size_t& er
 				std::uint32_t codepoint = h;//代理对处理（emoji、超大字符）
 				if (h >= 0xD800 && h <= 0xDBFF)//0xD800	55296	UTF‑16 高位代理起 0xDBFF	56319	UTF‑16 高位代理结束
 				{
-					if (!(pos + 6) > input.size() && input[pos] == '\\' && input[pos] == 'u')
+					if ((pos + 6) > input.size() && !(input[pos] == '\\' && input[pos+1] == 'u'))
 					{
 						err_pos = pos;
 						return std::string_view::npos;
@@ -317,20 +320,20 @@ size_t parse_string(std::string_view input, size_t pos, m_JSON& node, size_t& er
 				std::uint32_t cp = codepoint;
 				switch (bytes_len)
 				{//0x80U	128	1000'0000	UTF‑8 续字节最高位固定为 1  0xBFU	191	1011'1111	UTF‑8 后续字节掩码，续字节格式固定：10xxxxxx
-				case 4: *--p = static_cast<char>((cp | 0x80U) & 0xBFU); cp >>= 6U;
-				case 3: *--p = static_cast<char>((cp | 0x80U) & 0xBFU); cp >>= 6U;
-				case 2: *--p = static_cast<char>((cp | 0x80U) & 0xBFU); cp >>= 6U;
-				case 1: *--p = static_cast<char>(cp | firstByteMark[bytes_len]);
+				case 4: *--p = static_cast<char>((cp | 0x80U) & 0xBFU); cp >>= 6U; break;
+				case 3: *--p = static_cast<char>((cp | 0x80U) & 0xBFU); cp >>= 6U; break;
+				case 2: *--p = static_cast<char>((cp | 0x80U) & 0xBFU); cp >>= 6U; break;
+				case 1: *--p = static_cast<char>(cp | firstByteMark[bytes_len]);   break;
 				}
 				for (int i = 0; i < bytes_len; ++i)
 				{
 					out_buf.push_back(utf8_buf[i]);
 				}
+				break;
 			}
 			default:
-				out_buf.push_back(esc);
-				++pos;
-				break;
+				err_pos = pos;
+				return std::string_view::npos;
 				
 		}
 	}
@@ -341,9 +344,17 @@ size_t parse_string(std::string_view input, size_t pos, m_JSON& node, size_t& er
 		return std::string_view::npos;
 	}
 	++pos;
-	node.set_string(out_buf);
+	if constexpr (std::is_same_v<std::decay_t<T>, m_JSON>)
+	{
+		//输出到JSON节点
+		node.set_string(std::move(out_buf));
+	}
+	else if constexpr (std::is_same_v<std::decay_t<T>, std::string>)
+	{
+		//输出到普通string（用于object key）
+		node = std::move(out_buf);
+	}
 	return pos;
-
 }
 
 /*将普通的c字符串转换成json格式（添加双引号并转义特殊字符）
@@ -439,7 +450,7 @@ size_t parse_array(std::string_view input, size_t pos, m_JSON& node, size_t err_
 	while (true)
 	{
 		m_JSON& child_node = node.emplace_child();
-		pos = parse_value(input, pos, node, err_pos);
+		pos = parse_value(input, pos, child_node, err_pos);
 		if (pos == std::string_view::npos)//如果为空size_t为无符号不能写<0
 		{
 			return std::string_view::npos;//找不到、无效位置、解析失败 代表值-1
@@ -470,7 +481,7 @@ size_t parse_array(std::string_view input, size_t pos, m_JSON& node, size_t err_
 	return pos;
 }
 //解析json对象
-size_t parse_object(std::string_view input, size_t pos, m_JSON& node, size_t err_pos)
+size_t parse_object(std::string_view input, size_t pos, m_JSON& node, size_t&err_pos)
 {
 	err_pos = input.size();
 	if (pos >= input.size())
@@ -486,8 +497,7 @@ size_t parse_object(std::string_view input, size_t pos, m_JSON& node, size_t err
 	}
 	node.set_object();
 	pos++;
-	while (pos < input.size() && std::isspace(static_cast<unsigned char>(input[pos])))
-		pos++;
+	pos = skip(input, pos);
 	if (pos < input.size() && input[pos] == '}')
 	{
 		pos++;
@@ -495,46 +505,49 @@ size_t parse_object(std::string_view input, size_t pos, m_JSON& node, size_t err
 	}
 	while (true)
 	{
-		m_JSON& child = node.emplace_child();
-		pos = parse_string(input, pos, child, err_pos);
-		if (pos == std::string::npos)
-			return std::string::npos;
-		pos = skip(input, pos);
-		if (pos >= input.size())
+		std::string key;//解析key
+		pos = parse_string(input, pos, key, err_pos);
+		if (pos == std::string_view::npos)
 		{
 			err_pos = pos;
 			return std::string_view::npos;
 		}
-		if (input[pos] != ':')
-		{
-			err_pos = pos;
-			return std::string_view::npos;
-		}
-		pos++;
+		pos++;//跳出：
 		pos = skip(input, pos);
-		pos = parse_value(input, pos, child, err_pos);
+		//解析value
+		auto child = std::make_unique<m_JSON>();
+		pos = parse_value(input, pos, *child, err_pos);
 		if (pos == std::string_view::npos)
 			return std::string_view::npos;
+		//保存节点
+		child->set_key(std::move(key));
+		node.getchildren().push_back(std::move(child));
+		//跳过空白，检查逗号或结束符
 		pos = skip(input, pos);
 		if (pos >= input.size())
 		{
 			err_pos = pos;
 			return std::string_view::npos;
 		}
+
+		// 如果遇到了 '}'，说明对象解析结束，跳出循环
 		if (input[pos] == '}')
 		{
-			pos++;
-			break;
+			pos++; // 跳过 '}'
+			return pos; // 正常返回
 		}
 
-		//逗号分隔下一组键值对
-		if (input[pos] != ',')
+		// 如果遇到了 ','，说明还有下一个键值对，继续循环
+		if (input[pos] == ',')
 		{
-			err_pos = pos;
-			return std::string_view::npos;
+			pos++;
+			pos = skip(input, pos);
+			continue; // 或者直接进入下一次循环
 		}
-		pos++;
-		pos = skip(input, pos);
+
+		// 既不是 '}' 也不是 ','，才是真的语法错误
+		err_pos = pos;
+		return std::string_view::npos;
 	}
 	return pos;
 }
@@ -583,16 +596,18 @@ size_t parse_value(std::string_view input, size_t pos, m_JSON& node, size_t& err
 	{
 		return parse_object(input, pos, node, err_pos);
 	}
+	err_pos = pos;
+	return std::string_view::npos;
 }
 
 //将 cJSON 节点转换为字符串（分发到具体类型的打印函数）
-static void print_value(m_JSON& item, int depth, int fmt, std::string& out);
+void print_value(m_JSON& item, int depth, int fmt, std::string& out);
 
 //打印json的数组，depth 只服务于格式化打印，对紧凑输出没有任何影响
 /*fmt = 0：紧凑模式，不换行、不加缩进
 输出示例：[123, "abc", { "a":1 }]
 fmt != 0：美化格式化，输出换行、缩进，方便人阅读*/
-static void print_array(m_JSON& item, int depth, int fmt, std::string& out)
+ static void print_array(m_JSON& item, int depth, int fmt, std::string& out)
 {
 	out += '[';//提前打印左边进行判断
 	const auto& children = item.getchildren();///获取children的全部节点
@@ -687,6 +702,9 @@ static void print_object(m_JSON& item, int depth, int fmt, std::string& out)
 			indent(depth + 1);
 		}
 		print_string_escaped(child->getkey(), out);
+		out += ':';
+		if (fmt) out += ' ';  // 格式化时冒号后加个空格，好看一点
+		print_value(*child, depth + 1, fmt, out);  // 递归输出 value
 		first = false;
 	}
 	if (fmt)
@@ -699,7 +717,7 @@ static void print_object(m_JSON& item, int depth, int fmt, std::string& out)
 
 
 //将 cJSON 节点转换为字符串（分发到具体类型的打印函数）
-static void print_value(m_JSON& item, int depth, int fmt, std::string& out)
+void print_value(m_JSON& item, int depth, int fmt, std::string& out)
 {
 	using type = m_JSON::Type;
 	switch (item.get_type())
@@ -857,7 +875,7 @@ void delete_item_from_array(m_JSON* children, size_t idx)
 std::unique_ptr<m_JSON>detach_item_from_object(m_JSON* children, std::string_view key)
 {
 	if (children == nullptr)return nullptr;
-	if (children->get_type() != m_JSON::Type::Object)return;
+	if (children->get_type() != m_JSON::Type::Object)return nullptr;
 	auto& vec = children->getchildren();
 	for (size_t i = 0; i < vec.size(); ++i)
 	{

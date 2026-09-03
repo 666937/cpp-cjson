@@ -29,7 +29,6 @@ private:
 public:
 	void set_key(std::string s)
 	{
-		type = Type::String;
 		key = std::move(s);
 	}
 	void set_valueint(int value)
@@ -50,6 +49,8 @@ public:
 		valueint = 0;
 		valuedouble = 0.0;
 		valuestring.clear();
+		key.clear();
+		children.clear();
 	}
 
 	void set_bool(bool b)
@@ -76,6 +77,8 @@ public:
 	{
 		children.push_back(std::make_unique<m_JSON>());
 		return *children.back();
+		//back()返回 vector最后一个元素的引用，
+		// 也就是 std::unique_ptr<m_JSON>&（容器里存的是智能指针）
 	}
 	int getint()
 	{
