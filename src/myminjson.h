@@ -3,6 +3,7 @@
 #include<string>
 #include<memory>
 #include<vector>
+#include<iostream>
 constexpr int myjson_IsReference = 256;
 constexpr int myjson_StringIsConst = 512;
 
@@ -29,6 +30,7 @@ private:
 public:
 	void set_key(std::string s)
 	{
+		//std::cout << "[DEBUG] set_key received = [" << s << "]\n";
 		key = std::move(s);
 	}
 	void set_valueint(int value)
@@ -88,10 +90,10 @@ public:
 	{
 		return valuedouble;
 	}
-	std::vector<std::unique_ptr<m_JSON>>& getchildren()
+	/*std::vector<std::unique_ptr<m_JSON>>& getchildren()
 	{
 		return children;
-	}
+	}*/
 
 	const std::vector<std::unique_ptr<m_JSON>>& getchildren() const
 	{
@@ -104,6 +106,7 @@ public:
 
 	std::string getkey()const
 	{
+		//std::cout << "[DEBUG] get_key received = [" << key << "]\n";
 		return key;
 	}
 	Type get_type() const noexcept { return type; }
@@ -114,7 +117,16 @@ public:
 	m_JSON& operator=(const m_JSON&) = delete;
 	m_JSON(m_JSON&&) = default;
 	m_JSON& operator=(m_JSON&&) = default;
+	void add_item_to_array(std::unique_ptr<m_JSON> item);
+	void add_item_to_object(std::string key, std::unique_ptr<m_JSON>item);
+	std::unique_ptr<m_JSON> detach_item_from_array(size_t idx);
+	void delete_item_from_array(size_t idx);
+	std::unique_ptr<m_JSON>detach_item_from_object(std::string_view key);
+	void delete_item_from_object(std::string_view key);
+	void insert_item_in_array(size_t idx, std::unique_ptr<m_JSON> newitem);
+	void replace_item_in_array(size_t idx, std::unique_ptr<m_JSON> newitem);
 	friend std::unique_ptr<m_JSON>duplicate(const m_JSON* item, bool recurse);
+	void replace_item_in_object(std::string key, std::unique_ptr<m_JSON> newitem);
 	friend std::unique_ptr<m_JSON> JSON_CreateNull(void);
 	friend std::unique_ptr<m_JSON> JSON_CreateTrue(void);
 	friend std::unique_ptr<m_JSON> JSON_CreateFalse(void);
@@ -146,41 +158,32 @@ extern std::unique_ptr<m_JSON>CreateDoubleArray(const double* numbers, int count
 extern std::unique_ptr<m_JSON>CreateStringArray(const std::string* numbers, int count);
 
 // array节点追加子节点，接管item所有权添加节点到尾部
-extern void add_item_to_array(m_JSON* children, std::unique_ptr<m_JSON> item);
+//extern void add_item_to_array(std::unique_ptr<m_JSON> item);
 //添加节点到对象尾部
-extern void add_item_to_object(m_JSON* children, std::string key, std::unique_ptr<m_JSON>item);
-//在指定位置插入
-extern void insert_item_in_array(m_JSON* children, size_t idx, std::unique_ptr<m_JSON> newitem);
+//extern void add_item_to_object( std::string key, std::unique_ptr<m_JSON>item);
 
-
-//把元素从vector中移除移除idx项
-extern std::unique_ptr<m_JSON> detach_item_from_array(m_JSON* children, size_t idx);
-//删除第idx项然后释放
-extern void delete_item_from_array(m_JSON* children, size_t idx);
-//删除idx项然后返回idx项
-extern std::unique_ptr<m_JSON>detach_item_from_object(m_JSON* children, std::string_view key);
-//根据key进行删除
-extern void delete_item_from_object(m_JSON* children, std::string_view key);
-//旧元素被 erase 自动销毁，传入新节点
-extern void replace_item_in_array(m_JSON* children, size_t idx, std::unique_ptr<m_JSON> newitem);
-//找到配对的key然后插入newitem到对应节点
-extern void replace_item_in_object(m_JSON* children, std::string key, std::unique_ptr<m_JSON> newitem);
 
 //拷贝选择false浅拷贝，true深拷贝
 extern std::unique_ptr<m_JSON>duplicate(const m_JSON* item, bool recurse);
 /* 压缩json字符串：移除所有空白字符*/
 extern void JSON_Minify(std::string& json);
-
-#define JSON_AddNullToObject(object,name)		JSON_AddItemToObject(object, name, cJSON_CreateNull())
-#define JSON_AddTrueToObject(object,name)		JSON_AddItemToObject(object, name, cJSON_CreateTrue())
-#define JSON_AddFalseToObject(object,name)		JSON_AddItemToObject(object, name, cJSON_CreateFalse())
-#define JSON_AddBoolToObject(object,name,b)	JSON_AddItemToObject(object, name, cJSON_CreateBool(b))
-#define JSON_AddNumberToObject(object,name,n)	JSON_AddItemToObject(object, name, cJSON_CreateNumber(n))
-#define JSON_AddStringToObject(object,name,s)	JSON_AddItemToObject(object, name, cJSON_CreateString(s))
-
-#define JSON_SetIntValue(object,val)			((object)?(object)->valueint=(object)->valuedouble=(val):(val))
-#define JSON_SetNumberValue(object,val)		((object)?(object)->valueint=(object)->valuedouble=(val):(val))
-
-
+//往对象里加一个字符
+extern void add_string_to_object(m_JSON* parent,std::string key, std::string value);
+//往对象里加一个数字
+extern void add_number_to_object(m_JSON* parent, std::string key, double value);
+//往对象里添加一个布尔值
+extern void add_bool_to_object(m_JSON* parent, std::string key, bool value);
+//往对象里加一个子对象
+extern std::unique_ptr<m_JSON>make_object();
+//往数组里加一个子对象
+extern void add_object_to_array(m_JSON* parent);
+//往数组里加一个字符串
+extern void add_string_to_aray(m_JSON* parent, std::string value);
+//往数组里添加一个数字
+extern void add_number_to_array(m_JSON* parent, double value);
+//json打印
+extern std::string json_print(m_JSON& node);
+//json打印美化
+extern std::string json_print_pretty(m_JSON& node);
 
 #endif 

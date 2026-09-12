@@ -69,45 +69,18 @@ void create_objects()
 
 
 	//===== 1.Video 对象 =====
+	// ===== 1. Video 对象 =====
 	root = std::make_unique<m_JSON>();
-	root->set_object();//root用于控制输出｛
+	root->set_object();
+	add_string_to_object(root.get(), "name", "Jack (\"Bee\") Nimble");
 
-	// name 节点
-	auto name_node = std::make_unique<m_JSON>();
-	name_node->set_string("Jack (\"Bee\") Nimble");
-	add_item_to_object(root.get(), "name", std::move(name_node));//不会把string转成object// 把name_node挂到root里面
-
-	// format 对象
-	fmt = std::make_unique<m_JSON>();
-	fmt->set_object();
-
-	{
-		auto n = std::make_unique<m_JSON>();
-		n->set_string("rect");
-		add_item_to_object(fmt.get(), "type", std::move(n));
-	}
-	{
-		auto n = std::make_unique<m_JSON>();
-		n->set_number(1920);
-		add_item_to_object(fmt.get(), "width", std::move(n));
-	}
-	{
-		auto n = std::make_unique<m_JSON>();
-		n->set_number(1080);
-		add_item_to_object(fmt.get(), "height", std::move(n));
-	}
-	{
-		auto n = std::make_unique<m_JSON>();
-		n->set_bool(false);
-		add_item_to_object(fmt.get(), "interlace", std::move(n));
-	}
-	{
-		auto n = std::make_unique<m_JSON>();
-		n->set_number(24);
-		add_item_to_object(fmt.get(), "frame rate", std::move(n));
-	}
-
-	add_item_to_object(root.get(), "format", std::move(fmt));
+	fmt = make_object();
+	add_string_to_object(fmt.get(), "type", "rect");
+	add_number_to_object(fmt.get(), "width", 1920);
+	add_number_to_object(fmt.get(), "height", 1080);
+	add_bool_to_object(fmt.get(), "interlace", false);
+	add_number_to_object(fmt.get(), "frame rate", 24);
+	root->add_item_to_object( "format", std::move(fmt));
 
 	out.clear();
 	print_value(*root, 0, 1, out);
@@ -120,13 +93,10 @@ void create_objects()
 	root->set_array();
 	for (i = 0; i < 7; i++)
 	{
-		auto n = std::make_unique<m_JSON>();
-		n->set_string(strings[i]);
-		add_item_to_array(root.get(), std::move(n));
+		add_string_to_aray(root.get(), strings[i]);
 	}
 	out.clear();
-	print_value(*root, 0, 1, out);
-	std::cout << out << "\n";
+	std::cout << json_print_pretty(*root) << "\n";
 	root.reset();
 
 
@@ -139,15 +109,12 @@ void create_objects()
 		sub_arr->set_array();
 		for (int k = 0; k < 3; k++)
 		{
-			auto num_node = std::make_unique<m_JSON>();
-			num_node->set_number(numbers[i][k]);
-			add_item_to_array(sub_arr.get(), std::move(num_node));
+			add_number_to_array(sub_arr.get(), numbers[i][k]);
 		}
-		add_item_to_array(root.get(), std::move(sub_arr));
+		root->add_item_to_array( std::move(sub_arr));
 	}
 	out.clear();
-	print_value(*root, 0, 1, out);
-	std::cout << out << "\n";
+	std::cout << json_print_pretty(*root) << "\n";
 	root.reset();
 
 
@@ -158,58 +125,31 @@ void create_objects()
 	img = std::make_unique<m_JSON>();
 	img->set_object();
 
-	{
-		auto n = std::make_unique<m_JSON>();
-		n->set_number(800);
-		add_item_to_object(img.get(), "Width", std::move(n));
-	}
-	{
-		auto n = std::make_unique<m_JSON>();
-		n->set_number(600);
-		add_item_to_object(img.get(), "Height", std::move(n));
-	}
-	{
-		auto n = std::make_unique<m_JSON>();
-		n->set_string("View from 15th Floor");
-		add_item_to_object(img.get(), "Title", std::move(n));
-	}
+	add_number_to_object(img.get(), "Width", 800);
+	add_number_to_object(img.get(), "Height",600);
+	add_string_to_object(img.get(), "Title", "View from 15th Floor");
 
 	// Thumbnail
 	thm = std::make_unique<m_JSON>();
 	thm->set_object();
-	{
-		auto n = std::make_unique<m_JSON>();
-		n->set_string("http:/*www.example.com/image/481989943");
-		add_item_to_object(thm.get(), "Url", std::move(n));
-	}
-	{
-		auto n = std::make_unique<m_JSON>();
-		n->set_number(125);
-		add_item_to_object(thm.get(), "Height", std::move(n));
-	}
-	{
-		auto n = std::make_unique<m_JSON>();
-		n->set_string("100");
-		add_item_to_object(thm.get(), "Width", std::move(n));
-	}
-	add_item_to_object(img.get(), "Thumbnail", std::move(thm));
+	add_string_to_object(thm.get(), "Url", "http:/*www.example.com/image/481989943");
+	add_number_to_object(thm.get(), "Height", 125);
+	add_string_to_object(thm.get(), "Width", "100");
+	root->add_item_to_object( "Thumbnail", std::move(thm));
 
 	// IDs int数组
 	auto id_arr = std::make_unique<m_JSON>();
 	id_arr->set_array();
 	for (int k = 0; k < 4; k++)
 	{
-		auto n = std::make_unique<m_JSON>();
-		n->set_number(ids[k]);
-		add_item_to_array(id_arr.get(), std::move(n));
+		add_number_to_array(id_arr.get(),ids[k]);
 	}
-	add_item_to_object(img.get(), "IDs", std::move(id_arr));
+	root->add_item_to_object("IDs", std::move(id_arr));
 
-	add_item_to_object(root.get(), "Image", std::move(img));
+	root->add_item_to_object( "Image", std::move(img));
 
 	out.clear();
-	print_value(*root, 0, 1, out);
-	std::cout << out << "\n";
+	std::cout << json_print_pretty(*root) << "\n";
 	root.reset();
 
 
@@ -220,54 +160,19 @@ void create_objects()
 	{
 		fld = std::make_unique<m_JSON>();
 		fld->set_object();
-
-		{
-			auto n = std::make_unique<m_JSON>();
-			n->set_string(fields[i].precision);
-			add_item_to_object(fld.get(), "precision", std::move(n));
-		}
-		{
-			auto n = std::make_unique<m_JSON>();
-			n->set_number(fields[i].lat);
-			add_item_to_object(fld.get(), "Latitude", std::move(n));
-		}
-		{
-			auto n = std::make_unique<m_JSON>();
-			n->set_number(fields[i].lon);
-			add_item_to_object(fld.get(), "Longitude", std::move(n));
-		}
-		{
-			auto n = std::make_unique<m_JSON>();
-			n->set_string(fields[i].address);
-			add_item_to_object(fld.get(), "Address", std::move(n));
-		}
-		{
-			auto n = std::make_unique<m_JSON>();
-			n->set_string(fields[i].city);
-			add_item_to_object(fld.get(), "City", std::move(n));
-		}
-		{
-			auto n = std::make_unique<m_JSON>();
-			n->set_string(fields[i].state);
-			add_item_to_object(fld.get(), "State", std::move(n));
-		}
-		{
-			auto n = std::make_unique<m_JSON>();
-			n->set_string(fields[i].zip);
-			add_item_to_object(fld.get(), "Zip", std::move(n));
-		}
-		{
-			auto n = std::make_unique<m_JSON>();
-			n->set_string(fields[i].country);
-			add_item_to_object(fld.get(), "Country", std::move(n));
-		}
-
-		add_item_to_array(root.get(), std::move(fld));
+		add_string_to_object(fld.get(), "precision", fields[i].precision);
+		add_number_to_object(fld.get(), "Latitude", fields[i].lat);
+		add_number_to_object(fld.get(), "Longitude", fields[i].lon);
+		add_string_to_object(fld.get(), "Address", fields[i].address);
+		add_string_to_object(fld.get(), "City", fields[i].city);
+		add_string_to_object(fld.get(), "State", fields[i].state);
+		add_string_to_object(fld.get(), "Zip", fields[i].zip);
+		add_string_to_object(fld.get(), "Country", fields[i].country);
+		root->add_item_to_array( std::move(fld));
 	}
 
 	out.clear();
-	print_value(*root, 0, 1, out);
-	std::cout << out << "\n";
+	std::cout << json_print_pretty(*root) << "\n";
 	root.reset();
 }
 
