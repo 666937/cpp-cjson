@@ -5,12 +5,12 @@
 #include<fstream>
 #include "myminjson.h"
 //解析，并输出内容
-void doit(std::string_view text,m_JSON&node)
+void doit(std::string_view text,JSON&node)
 {
 	std::string out;
 	size_t err_pos{};
 	node.set_null();
-	size_t parse_end = parse_value(text, 0, node,err_pos);
+	size_t parse_end = parse_value(text, 0, node,err_pos,NULL);
 	if (parse_end!=std::string_view::npos)
 	{
 		print_value(node, 0, 1,out);
@@ -23,7 +23,7 @@ void doit(std::string_view text,m_JSON&node)
 
 }
 //读取文件信息并拷贝
-bool dofile(const char* filename, m_JSON& node)
+bool dofile(const char* filename, JSON& node)
 {
 	std::ifstream fin(filename, std::ios::binary);//std::ios::binary二进制模式，不做任何转换
 	if (!fin.is_open())
@@ -54,7 +54,7 @@ struct record
 
 void create_objects()
 {
-	std::unique_ptr<m_JSON> root, fmt, img, thm, fld;
+	std::unique_ptr<JSON> root, fmt, img, thm, fld;
 	std::string out;
 	int i;
 
@@ -70,7 +70,7 @@ void create_objects()
 
 	//===== 1.Video 对象 =====
 	// ===== 1. Video 对象 =====
-	root = std::make_unique<m_JSON>();
+	root = std::make_unique<JSON>();
 	root->set_object();
 	add_string_to_object(root.get(), "name", "Jack (\"Bee\") Nimble");
 
@@ -80,7 +80,7 @@ void create_objects()
 	add_number_to_object(fmt.get(), "height", 1080);
 	add_bool_to_object(fmt.get(), "interlace", false);
 	add_number_to_object(fmt.get(), "frame rate", 24);
-	root->add_item_to_object( "format", std::move(fmt));
+	root->emplace( "format", std::move(fmt));
 
 	out.clear();
 	print_value(*root, 0, 1, out);
@@ -89,40 +89,40 @@ void create_objects()
 
 
 	//=====2. days of week 字符串数组 =====
-	root = std::make_unique<m_JSON>();
+	root = std::make_unique<JSON>();
 	root->set_array();
 	for (i = 0; i < 7; i++)
 	{
-		add_string_to_aray(root.get(), strings[i]);
+		add_string_to_array(root.get(), strings[i]);
 	}
 	out.clear();
-	std::cout << json_print_pretty(*root) << "\n";
+	std::cout << to_string_pretty(*root) << "\n";
 	root.reset();
 
 
 	//=====3. matrix二维数组 =====
-	root = std::make_unique<m_JSON>();
+	root = std::make_unique<JSON>();
 	root->set_array();
 	for (i = 0; i < 3; i++)
 	{
-		auto sub_arr = std::make_unique<m_JSON>();
+		auto sub_arr = std::make_unique<JSON>();
 		sub_arr->set_array();
 		for (int k = 0; k < 3; k++)
 		{
 			add_number_to_array(sub_arr.get(), numbers[i][k]);
 		}
-		root->add_item_to_array( std::move(sub_arr));
+		root->push_back( std::move(sub_arr));
 	}
 	out.clear();
-	std::cout << json_print_pretty(*root) << "\n";
+	std::cout << to_string_pretty(*root) << "\n";
 	root.reset();
 
 
 	//=====4. gallery图片对象 =====
-	root = std::make_unique<m_JSON>();
+	root = std::make_unique<JSON>();
 	root->set_object();
 
-	img = std::make_unique<m_JSON>();
+	img = std::make_unique<JSON>();
 	img->set_object();
 
 	add_number_to_object(img.get(), "Width", 800);
@@ -130,35 +130,35 @@ void create_objects()
 	add_string_to_object(img.get(), "Title", "View from 15th Floor");
 
 	// Thumbnail
-	thm = std::make_unique<m_JSON>();
+	thm = std::make_unique<JSON>();
 	thm->set_object();
 	add_string_to_object(thm.get(), "Url", "http:/*www.example.com/image/481989943");
 	add_number_to_object(thm.get(), "Height", 125);
 	add_string_to_object(thm.get(), "Width", "100");
-	root->add_item_to_object( "Thumbnail", std::move(thm));
+	root->emplace( "Thumbnail", std::move(thm));
 
 	// IDs int数组
-	auto id_arr = std::make_unique<m_JSON>();
+	auto id_arr = std::make_unique<JSON>();
 	id_arr->set_array();
 	for (int k = 0; k < 4; k++)
 	{
 		add_number_to_array(id_arr.get(),ids[k]);
 	}
-	root->add_item_to_object("IDs", std::move(id_arr));
+	root->emplace("IDs", std::move(id_arr));
 
-	root->add_item_to_object( "Image", std::move(img));
+	root->emplace( "Image", std::move(img));
 
 	out.clear();
-	std::cout << json_print_pretty(*root) << "\n";
+	std::cout << to_string_pretty(*root) << "\n";
 	root.reset();
 
 
 	//=====5. records记录数组 =====
-	root = std::make_unique<m_JSON>();
+	root = std::make_unique<JSON>();
 	root->set_array();
 	for (i = 0; i < 2; i++)
 	{
-		fld = std::make_unique<m_JSON>();
+		fld = std::make_unique<JSON>();
 		fld->set_object();
 		add_string_to_object(fld.get(), "precision", fields[i].precision);
 		add_number_to_object(fld.get(), "Latitude", fields[i].lat);
@@ -168,16 +168,16 @@ void create_objects()
 		add_string_to_object(fld.get(), "State", fields[i].state);
 		add_string_to_object(fld.get(), "Zip", fields[i].zip);
 		add_string_to_object(fld.get(), "Country", fields[i].country);
-		root->add_item_to_array( std::move(fld));
+		root->push_back( std::move(fld));
 	}
 
 	out.clear();
-	std::cout << json_print_pretty(*root) << "\n";
+	std::cout << to_string_pretty(*root) << "\n";
 	root.reset();
 }
 
 int main(int argc, const char* argv[]) {
-	m_JSON json;
+	JSON json;
 	std::string text1 = "{\n\"name\": \"Jack (\\\"Bee\\\") Nimble\", \n\"format\": {\"type\":       \"rect\", \n\"width\":      1920, \n\"height\":     1080, \n\"interlace\":  false,\"frame rate\": 24\n}\n}";
 	std::string text2 = "[\"Sunday\", \"Monday\", \"Tuesday\", \"Wednesday\", \"Thursday\", \"Friday\", \"Saturday\"]";
 	std::string text3 = "[\n    [0, -1, 0],\n    [1, 0, 0],\n    [0, 0, 1]\n	]\n";
