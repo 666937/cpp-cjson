@@ -1,18 +1,36 @@
 cmake_minimum_required(VERSION 3.20)
 project(myminjson LANGUAGES CXX)
 
+# ========== AddressSanitizer 开关 ==========
+# 用法: cmake -S . -B build\asan -DMYJSON_ASAN=ON
+option(MYJSON_ASAN "enable AddressSanitizer" OFF)
+if(MYJSON_ASAN)
+    # 所有 target 统一用静态运行时，exe 不再依赖 asan DLL
+    # 注意：必须写在所有 add_library/add_executable 之前才生效
+    set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+endif()
+
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
+
+set(MYJSON_POOL_THRESHOLD "65536" CACHE STRING
+    "池启用阈值(字节)：65536=默认 | 0=强制全走池(回归测试) | SIZE_MAX=完全关池(基准对比)")
 
 add_library(myminjson STATIC
     src/myminjson.h
     src/myminjson.cpp
     src/memorypool.h
     src/memorypool.cpp
- )
+)
 
 target_include_directories(myminjson PUBLIC ${PROJECT_SOURCE_DIR}/src)
+target_compile_definitions(myminjson PRIVATE MYJSON_POOL_THRESHOLD=${MYJSON_POOL_THRESHOLD})
+
+if(MYJSON_ASAN)
+    # PUBLIC：库和所有链接它的 exe 都启用 ASan 插桩
+    target_compile_options(myminjson PUBLIC /fsanitize=address)
+endif()
 
 add_executable(myminjson_test test/main.cpp )
 target_link_libraries(myminjson_test PRIVATE myminjson)
@@ -34,5 +52,19 @@ add_executable(memorypool_debug test/memorypool_debug.cpp )
 target_link_libraries(memorypool_debug PRIVATE myminjson)
 
 set_target_properties(memorypool_debug PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
+)
+
+# ========== 解析基准测试（用 Release 构建跑） ==========
+add_executable(jsonbench test/bench.cpp )
+target_link_libraries(jsonbench PRIVATE myminjson)
+
+set_target_properties(jsonbench PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
+)
+# ========== round-trip consistency test ==========
+add_executable(roundtrip test/roundtrip.cpp )
+target_link_libraries(roundtrip PRIVATE myminjson)
+set_target_properties(roundtrip PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
 )

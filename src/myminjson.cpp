@@ -654,28 +654,6 @@ fmt != 0：美化格式化，输出换行、缩进，方便人阅读*/
 	out += ']';
 }
 
-//输出带转义、带双引号的字符串，用于对象key和string类型节点
-static void print_string_escaped(const std::string& s, std::string& out)
-{
-	out += '"';
-	for (char ch : s)
-	{
-		switch (ch)
-		{
-		case '"':  out += "\\\""; break;
-		case '\\': out += "\\\\"; break;
-		case '\n': out += "\\n";  break;
-		case '\r': out += "\\r";  break;
-		case '\t': out += "\\t";  break;
-		case '\b': out += "\\b";  break;
-		case '\f': out += "\\f";  break;
-		default:
-			out += ch;
-			break;
-		}
-	}
-	out += '"';
-}
 //打印json对象
 static void print_object(JSON& item, int depth, int fmt, std::string& out)
 {
@@ -710,7 +688,7 @@ static void print_object(JSON& item, int depth, int fmt, std::string& out)
 		{
 			indent(depth + 1);
 		}
-		print_string_escaped(child->getkey(), out);
+		print_string(out, child->getkey());
 		out += ':';
 		if (fmt) out += ' ';  // 格式化时冒号后加个空格，好看一点
 		print_value(*child, depth + 1, fmt, out);  // 递归输出 value
@@ -1098,7 +1076,10 @@ ParseResult parse(std::string_view input)
 		r.error_pos = 0;
 		return r;
 	}
-	constexpr size_t POOL_THRESHOLD = 64 * 1024;
+#ifndef MYJSON_POOL_THRESHOLD
+#define MYJSON_POOL_THRESHOLD 65536   // 手动编译时的默认值
+#endif
+	constexpr size_t POOL_THRESHOLD = MYJSON_POOL_THRESHOLD;
 	bool use_pool = (input.size() >= POOL_THRESHOLD);
 	if (use_pool)
 	{

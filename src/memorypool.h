@@ -18,17 +18,24 @@ public:
 	JsonPool& operator=(const JsonPool&) = delete;
 	void* allocate(std::size_t size)//申请内存
 	{
-		if (!head || head->used + size > head->capacity)//如果需要的内存和已经使用的或者不是头结点大于头结点容量则进行
+		// 对齐：把 used 向上取整到 16 的倍数，保证返回的指针对任何类型都合法
+		constexpr std::size_t kAlign = alignof(std::max_align_t);
+		std::size_t used = head ? (head->used + kAlign - 1) & ~(kAlign - 1) : 0;
+
+		if (!head || used + size > head->capacity)//放不下（或还没有块）就开新块，注意用对齐后的 used 判断
 		{
+			// 超大申请按实际大小开块，防止 used 顶爆 capacity 越界
+			std::size_t need = size > BlockSize ? size : BlockSize;
 			auto* block = new Block;//创建
-			block->data = static_cast<char*>(::malloc(BlockSize));//给数据申请空间
-			block->capacity = BlockSize;//容量
+			block->data = static_cast<char*>(::malloc(need));//给数据申请空间
+			block->capacity = need;//容量
 			block->used = 0;//申请后为0
 			block->next = head;//建立链表
 			head = block;//指针移动
+			used = 0;//新块的 data 来自 malloc，本身就是对齐的
 		}
-		void* ptr = head->data + head->used;//空间足够则直接移动
-		head->used += size;//刷新所占空间
+		void* ptr = head->data + used;//空间足够则直接移动
+		head->used = used + size;//刷新所占空间（从对齐后的位置起算）
 		return ptr;
 	}
 	void reset()//释放空间
@@ -44,11 +51,12 @@ public:
 	void reserve(size_t total_bytes) {
 		if (total_bytes <= BlockSize) return;  // 默认块够用，不用预分配
 		// 分配一块更大的 Block 作为第一块
-		size_t alloc_size = sizeof(Block) - BlockSize + total_bytes;
-		Block* big = static_cast<Block*>(::operator new(alloc_size));//::operator new(alloc_size)只分配内存不调用构造函数
-		big->next = head;
-		head = big;
-		// 注意：这里不移动 offset，让后续 allocate 从这块大 Block 里切
+		auto* block = new Block;                              // 正常构造
+		block->data = static_cast<char*>(::malloc(total_bytes)); // 按需开一块大的
+		block->capacity = total_bytes;
+		block->used = 0;
+		block->next = head;
+		head = block;
 	}
 	~JsonPool() { reset(); }
 };
