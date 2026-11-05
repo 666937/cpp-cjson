@@ -22,6 +22,8 @@ add_library(myminjson STATIC
     src/myminjson.cpp
     src/memorypool.h
     src/memorypool.cpp
+    src/validate.h
+    src/validate.cpp     
 )
 
 target_include_directories(myminjson PUBLIC ${PROJECT_SOURCE_DIR}/src)
@@ -68,3 +70,7 @@ target_link_libraries(roundtrip PRIVATE myminjson)
 set_target_properties(roundtrip PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
 )
+# ========== CLI ==========
+add_executable(jsoncli test/cli.cpp )
+target_link_libraries(jsoncli PRIVATE myminjson)
+set_target_properties(jsoncli PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin" )
