@@ -3,7 +3,11 @@
 # 用法: python run_cli_test.py <cli.exe的路径>
 import subprocess, sys, os
 
-CLI = sys.argv[1] if len(sys.argv) > 1 else r"build\debug\bin\Debug\cli.exe"
+CLI = sys.argv[1] if len(sys.argv) > 1 else r"build\debug\bin\Debug\jsoncli.exe"
+# CreateProcess 不认相对路径，统一转成绝对路径；不存在就提前报清楚，别抛 FileNotFoundError
+CLI = os.path.abspath(CLI)
+if not os.path.isfile(CLI):
+    sys.exit(f"cli not found: {CLI}\nbuild it first: cmake --build build\\debug --config Debug")
 
 GOOD = r"build\cli_test\good.json"
 BAD  = r"build\cli_test\bad.json"

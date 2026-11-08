@@ -32,8 +32,8 @@ int main(int argc,char*argv[])
 		}
 		auto r1 = parse(text1);
 		auto r2 = parse(text2);
-		if (!r1.ok) { std::cerr << "schema parse failed at " << r1.error_pos << '\n'; return 2; }
-		if (!r2.ok) { std::cerr << "data parse failed at " << r2.error_pos << '\n'; return 2; }
+		if (!r1.ok) { std::cerr << "schema parse failed at " << r1.error_pos << '\n'; return 3; }
+		if (!r2.ok) { std::cerr << "data parse failed at " << r2.error_pos << '\n'; return 3; }
 		//auto errs = myjson::validate(*r2.root, *r1.root);
 		std::string root_path = "$";
 		std::vector<myjson::ValidationError>errs;
@@ -60,7 +60,7 @@ int main(int argc,char*argv[])
 	if (!(r1.ok))
 	{
 	std::cerr << "½âÎöÊ§°Ü " <<r1.error_pos<<'\n';
-	return 2;
+	return 3;
 	}
 	if (input3 == "--pretty")
 		std::cout << to_string_pretty(*r1.root) << '\n';
