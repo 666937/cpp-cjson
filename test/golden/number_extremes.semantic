@@ -1,0 +1,3 @@
+This case is checked by value, not by bytes: any shortest round-trip
+spelling is accepted as long as re-parsing gives the identical number.
+Why: 1e300 may be printed as 1e+300 or 1E300, both are legal and lossless.
