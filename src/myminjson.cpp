@@ -11,6 +11,7 @@
 #include<cctype>//用于大小写转换
 #include<limits>
 #include<charconv>
+#include<system_error>//std::errc，GCC 下不一定由 charconv 带出
 #include<optional>
 bool is_equal(const std::string_view s1, const std::string_view s2)
 {
@@ -103,44 +104,19 @@ static int pow2gt(int x)
 //将数字转换为字符串
 static void format_number(JSON& item,std::string &out)
 {
-	const int i = item.get_valueint();
 	const double d = item.get_valuedouble();
-	// 分支1：数值等于0，直接输出字符串"0"
-	if (d == 0.0)
-	{
-		out.append("0");
+	// to_chars 的 double 重载生成"最短往返表示"：把它读回来得到的 double 与原值严格相等。
+	// 所以 39.9041999 输出就是 39.9041999，不会像 "%f" 那样被截成 39.904200；
+	// 1.0 输出 "1"，1e-300 输出 "1e-300"，都不需要再分支判整型/科学计数法。
+	// 它不写结尾 '\0'，长度必须从返回的 ptr 算，不能用 append(buf)（那会读到栈垃圾）。
+	char buf[32];   // 最长形如 -1.7976931348623157e+308，24 字节，32 够
+	const auto res = std::to_chars(buf, buf + sizeof(buf), d);
+	if (res.ec != std::errc{})
+	{// 只可能是 buffer 太小；nan/inf 在解析阶段就被 from_chars 拒了
+		out.append("null");
+		return;
 	}
-	// 分支2：可以安全当成int输出
-	else if (std::fabs(static_cast<double>(i) - d) <= DBL_EPSILON && d <= INT_MAX && d >= INT_MIN)
-	{
-		char buf[21];
-		std::snprintf(buf, sizeof(buf), "%d", i);
-		out.append(buf);
-	}
-	// 分支3：不能当做int，按浮点数处理
-	else
-	{
-		char buf[64];
-		// 子条件A：是整数（小数部分为0）并且绝对值不要过于巨大，输出无小数的浮点 %.0f
-		// 例如 123.0 输出"123"
-		if (std::fabs(std::floor(d) - d) <= DBL_EPSILON && std::fabs(d) < 1.0e60)
-		{
-			std::snprintf(buf, sizeof(buf), "%.0f", d);
-		}
-		// 子条件B：极小(<1e‑6) 或者 极大(>1e9)  使用科学计数法%e
-		// 例如：0.000001 1.000000e‑06；12345678901 1.234568e+10
-		else if (std::fabs(d) < 1.0e-6 || std::fabs(d) > 1.0e9)
-		{
-			std::snprintf(buf, sizeof(buf), "%e", d);
-		}
-		// 子条件C：普通小数，输出普通小数
-		else
-		{
-			std::snprintf(buf, sizeof(buf), "%f", d);
-		}
-		out.append(buf);
-	}
-
+	out.append(buf, static_cast<std::size_t>(res.ptr - buf));
 }
 
 
@@ -277,9 +253,12 @@ size_t parse_string(std::string_view input, size_t pos,T&& node, size_t& err_pos
 				std::uint32_t cp = codepoint;
 				switch (bytes_len)
 				{//0x80U	128	1000'0000	UTF‑8 续字节最高位固定为 1  0xBFU	191	1011'1111	UTF‑8 后续字节掩码，续字节格式固定：10xxxxxx
-				case 4: *--p = static_cast<char>((cp | 0x80U) & 0xBFU); cp >>= 6U; break;
-				case 3: *--p = static_cast<char>((cp | 0x80U) & 0xBFU); cp >>= 6U; break;
-				case 2: *--p = static_cast<char>((cp | 0x80U) & 0xBFU); cp >>= 6U; break;
+				// 这里必须逐级穿透（fallthrough），不能加 break：
+				// 续字节要从后往前依次填，4 字节字符需要填满 4 个位置。
+				// 加了 break 就只会填最后一个字节，前面留 0 —— 中文和 emoji 会全变成空字节。
+				case 4: *--p = static_cast<char>((cp | 0x80U) & 0xBFU); cp >>= 6U; [[fallthrough]];
+				case 3: *--p = static_cast<char>((cp | 0x80U) & 0xBFU); cp >>= 6U; [[fallthrough]];
+				case 2: *--p = static_cast<char>((cp | 0x80U) & 0xBFU); cp >>= 6U; [[fallthrough]];
 				case 1: *--p = static_cast<char>(cp | firstByteMark[bytes_len]);   break;
 				}
 				for (int i = 0; i < bytes_len; ++i)
@@ -401,9 +380,8 @@ JSON& JSON::emplace_child_pool(JsonPool& pool) {
 //解析数组
 size_t parse_array(std::string_view input, size_t pos, JSON& node, size_t &err_pos,int depth, JsonPool* pool )
 {
-	if (depth > kMaxDepth)
+	if (depth >= kMaxDepth)
 	{ 
-		fprintf(stderr, "DEPTH HIT: %d\n", depth);
 		err_pos = pos; 
 		return std::string_view::npos;
 	}
@@ -463,9 +441,8 @@ size_t parse_array(std::string_view input, size_t pos, JSON& node, size_t &err_p
 size_t parse_object(std::string_view input, size_t pos, JSON& node, size_t&err_pos,int depth, JsonPool* pool )
 {
 	//err_pos = std::string_view::npos;
-	if (depth > kMaxDepth) 
+	if (depth >= kMaxDepth) 
 	{          // 嵌套太深，直接判失败，别递归
-		fprintf(stderr, "DEPTH HIT: %d\n", depth);
 		err_pos = pos;
 		return std::string_view::npos;
 	}
@@ -514,7 +491,7 @@ size_t parse_object(std::string_view input, size_t pos, JSON& node, size_t&err_p
 		else {
 			child = std::make_unique<JSON>();
 		}
-		pos = parse_value(input, pos, *child, err_pos, depth, pool);
+		pos = parse_value(input, pos, *child, err_pos, depth+1, pool);
 		if (pos == std::string_view::npos)
 			return std::string_view::npos;
 		//保存节点
@@ -598,11 +575,11 @@ size_t parse_value(std::string_view input, size_t pos, JSON& node, size_t& err_p
 	}
 	if (c == '[')
 	{
-		return parse_array(input, pos, node, err_pos,depth+1,pool);
+		return parse_array(input, pos, node, err_pos,depth,pool);
 	}
 	if (c == '{')
 	{
-		return parse_object(input, pos, node, err_pos,depth+1,pool);
+		return parse_object(input, pos, node, err_pos,depth,pool);
 	}
 	err_pos = pos;
 	return std::string_view::npos;
@@ -624,7 +601,7 @@ fmt != 0：美化格式化，输出换行、缩进，方便人阅读*/
 		out += ']';
 		return;
 	}//lambda表达式来打印空格
-	out += '\n';
+	
 	auto indent = [&](int d)
 		{
 			for (int i = 0; i < d; i++)
@@ -637,10 +614,10 @@ fmt != 0：美化格式化，输出换行、缩进，方便人阅读*/
 		if (!first)
 		{
 			out += ',';
-			if (fmt)out += '\n';
 		}
 		if (fmt)
-		{
+		{//换行只在这里加一次：每个元素前面一个 '\n' + 缩进
+			out += '\n';
 			indent(depth + 1);//数组里面每一个元素，要比数组本身多缩进一级
 		}
 		print_value(*child, depth + 1, fmt, out);//通过递归打印
