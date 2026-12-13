@@ -5,40 +5,40 @@ class JsonPool
 {
 	struct Block
 	{
-		char* data;//Êı¾İ
-		std::size_t capacity = 0;//×ÜÈİÁ¿
-		std::size_t used = 0;//ÒÑ¾­Ê¹ÓÃµÄ
-		Block* next;//ÏÂÒ»¸ö¿éÁ´Ê½½á¹¹
+		char* data;//æ•°æ®
+		std::size_t capacity = 0;//æ€»å®¹é‡
+		std::size_t used = 0;//å·²ç»ä½¿ç”¨çš„
+		Block* next;//ä¸‹ä¸€ä¸ªå—é“¾å¼ç»“æ„
 	};
-	static constexpr std::size_t BlockSize = 256 * 1024;//·§Öµ
-	Block* head = nullptr;//Í·½áµã
+	static constexpr std::size_t BlockSize = 256 * 1024;//é˜€å€¼
+	Block* head = nullptr;//å¤´ç»“ç‚¹
 public:
 	JsonPool() = default;
 	JsonPool(const JsonPool&) = delete;
 	JsonPool& operator=(const JsonPool&) = delete;
-	void* allocate(std::size_t size)//ÉêÇëÄÚ´æ
+	void* allocate(std::size_t size)//ç”³è¯·å†…å­˜
 	{
-		// ¶ÔÆë£º°Ñ used ÏòÉÏÈ¡Õûµ½ 16 µÄ±¶Êı£¬±£Ö¤·µ»ØµÄÖ¸Õë¶ÔÈÎºÎÀàĞÍ¶¼ºÏ·¨
+		// å¯¹é½ï¼šæŠŠ used å‘ä¸Šå–æ•´åˆ° 16 çš„å€æ•°ï¼Œä¿è¯è¿”å›çš„æŒ‡é’ˆå¯¹ä»»ä½•ç±»å‹éƒ½åˆæ³•
 		constexpr std::size_t kAlign = alignof(std::max_align_t);
 		std::size_t used = head ? (head->used + kAlign - 1) & ~(kAlign - 1) : 0;
 
-		if (!head || used + size > head->capacity)//·Å²»ÏÂ£¨»ò»¹Ã»ÓĞ¿é£©¾Í¿ªĞÂ¿é£¬×¢ÒâÓÃ¶ÔÆëºóµÄ used ÅĞ¶Ï
+		if (!head || used + size > head->capacity)//æ”¾ä¸ä¸‹ï¼ˆæˆ–è¿˜æ²¡æœ‰å—ï¼‰å°±å¼€æ–°å—ï¼Œæ³¨æ„ç”¨å¯¹é½åçš„ used åˆ¤æ–­
 		{
-			// ³¬´óÉêÇë°´Êµ¼Ê´óĞ¡¿ª¿é£¬·ÀÖ¹ used ¶¥±¬ capacity Ô½½ç
+			// è¶…å¤§ç”³è¯·æŒ‰å®é™…å¤§å°å¼€å—ï¼Œé˜²æ­¢ used é¡¶çˆ† capacity è¶Šç•Œ
 			std::size_t need = size > BlockSize ? size : BlockSize;
-			auto* block = new Block;//´´½¨
-			block->data = static_cast<char*>(::malloc(need));//¸øÊı¾İÉêÇë¿Õ¼ä
-			block->capacity = need;//ÈİÁ¿
-			block->used = 0;//ÉêÇëºóÎª0
-			block->next = head;//½¨Á¢Á´±í
-			head = block;//Ö¸ÕëÒÆ¶¯
-			used = 0;//ĞÂ¿éµÄ data À´×Ô malloc£¬±¾Éí¾ÍÊÇ¶ÔÆëµÄ
+			auto* block = new Block;//åˆ›å»º
+			block->data = static_cast<char*>(::malloc(need));//ç»™æ•°æ®ç”³è¯·ç©ºé—´
+			block->capacity = need;//å®¹é‡
+			block->used = 0;//ç”³è¯·åä¸º0
+			block->next = head;//å»ºç«‹é“¾è¡¨
+			head = block;//æŒ‡é’ˆç§»åŠ¨
+			used = 0;//æ–°å—çš„ data æ¥è‡ª mallocï¼Œæœ¬èº«å°±æ˜¯å¯¹é½çš„
 		}
-		void* ptr = head->data + used;//¿Õ¼ä×ã¹»ÔòÖ±½ÓÒÆ¶¯
-		head->used = used + size;//Ë¢ĞÂËùÕ¼¿Õ¼ä£¨´Ó¶ÔÆëºóµÄÎ»ÖÃÆğËã£©
+		void* ptr = head->data + used;//ç©ºé—´è¶³å¤Ÿåˆ™ç›´æ¥ç§»åŠ¨
+		head->used = used + size;//åˆ·æ–°æ‰€å ç©ºé—´ï¼ˆä»å¯¹é½åçš„ä½ç½®èµ·ç®—ï¼‰
 		return ptr;
 	}
-	void reset()//ÊÍ·Å¿Õ¼ä
+	void reset()//é‡Šæ”¾ç©ºé—´
 	{
 		while (head)
 		{
@@ -49,10 +49,10 @@ public:
 		}
 	}
 	void reserve(size_t total_bytes) {
-		if (total_bytes <= BlockSize) return;  // Ä¬ÈÏ¿é¹»ÓÃ£¬²»ÓÃÔ¤·ÖÅä
-		// ·ÖÅäÒ»¿é¸ü´óµÄ Block ×÷ÎªµÚÒ»¿é
-		auto* block = new Block;                              // Õı³£¹¹Ôì
-		block->data = static_cast<char*>(::malloc(total_bytes)); // °´Ğè¿ªÒ»¿é´óµÄ
+		if (total_bytes <= BlockSize) return;  // é»˜è®¤å—å¤Ÿç”¨ï¼Œä¸ç”¨é¢„åˆ†é…
+		// åˆ†é…ä¸€å—æ›´å¤§çš„ Block ä½œä¸ºç¬¬ä¸€å—
+		auto* block = new Block;                              // æ­£å¸¸æ„é€ 
+		block->data = static_cast<char*>(::malloc(total_bytes)); // æŒ‰éœ€å¼€ä¸€å—å¤§çš„
 		block->capacity = total_bytes;
 		block->used = 0;
 		block->next = head;

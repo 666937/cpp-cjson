@@ -4,7 +4,7 @@
 
 int main()
 {
-    // ²âÊÔ1£ºÐ¡JSON£¨×ßÆÕÍ¨newÂ·¾¶£©
+    // æµ‹è¯•1ï¼šå°JSONï¼ˆèµ°æ™®é€šnewè·¯å¾„ï¼‰
     {
         std::string small = R"({"name":"Alice","age":30,"active":true})";
         auto result = parse(small);
@@ -16,13 +16,13 @@ int main()
         }
     }
 
-    // ²âÊÔ2£º´óJSON£¨×ßÄÚ´æ³ØÂ·¾¶£¬ÊÖ¶¯¹¹ÔìÒ»¸ö>64KBµÄ×Ö·û´®£©
+    // æµ‹è¯•2ï¼šå¤§JSONï¼ˆèµ°å†…å­˜æ± è·¯å¾„ï¼Œæ‰‹åŠ¨æž„é€ ä¸€ä¸ª>64KBçš„å­—ç¬¦ä¸²ï¼‰
     {
         std::string big = "[";
         for (int i = 0; i < 2000; ++i) {
             big += "{\"id\":" + std::to_string(i) + ",\"data\":\"" + std::string(50, 'x') + "\"},";
         }
-        big.back() = ']'; // È¥µô×îºóÒ»¸ö¶ººÅ
+        big.back() = ']'; // åŽ»æŽ‰æœ€åŽä¸€ä¸ªé€—å·
         auto result = parse(big);
         if (result.ok) {
             std::cout << "Big OK: array size = " << result.root->getchildren().size() << "\n";
@@ -32,7 +32,7 @@ int main()
         }
     }
 
-    // ²âÊÔ3£º´íÎó½âÎö
+    // æµ‹è¯•3ï¼šé”™è¯¯è§£æž
     {
         std::string bad = R"({"name": "Bob", "age": })";
         auto result = parse(bad);

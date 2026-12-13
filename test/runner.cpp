@@ -7,7 +7,7 @@
 int main(int argc, char* argv[])
 {
     //if (argc < 2) {
-    //    // ÎÞ²ÎÊýÊ±ÅÜ×Ô²â
+    //    // æ— å‚æ•°æ—¶è·‘è‡ªæµ‹
     //    std::cout << (parse("null").ok ? "null OK\n" : "null FAIL\n");
     //    std::cout << (parse("-1").ok ? "-1 OK\n" : "-1 FAIL\n");
     //    std::cout << (parse("true").ok ? "true OK\n" : "true FAIL\n");

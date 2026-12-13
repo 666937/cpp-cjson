@@ -16,7 +16,7 @@ int main(int argc,char*argv[])
 {
 	if (argc < 3)
 	{
-		std::cerr << "ÊäÈëÃüÁîÐÐ´íÎó " << std::endl;
+		std::cerr << "è¾“å…¥å‘½ä»¤è¡Œé”™è¯¯ " << std::endl;
 		return 1;
 	}
 	if (std::string(argv[1]) == "--validate")
@@ -27,7 +27,7 @@ int main(int argc,char*argv[])
 		std::string text1,text2;
 		if (!read_file(p1.string(), text1) || !(read_file(p2.string(), text2)))
 		{
-			std::cerr<<"ÎÞ·¨´ò¿ªÎÄ¼þ¼Ð:" << '\n';
+			std::cerr<<"æ— æ³•æ‰“å¼€æ–‡ä»¶å¤¹:" << '\n';
 			return 2;
 		}
 		auto r1 = parse(text1);
@@ -47,19 +47,19 @@ int main(int argc,char*argv[])
 		return 3;
 	}
 //jsoncli data.json --pretty  
-	//ÅÐ¶ÏÎÄ¼þÃûºÍºó×º
+	//åˆ¤æ–­æ–‡ä»¶åå’ŒåŽç¼€
 	fs::path p1{ argv[1]};
 	std::string input3 = argv[2];
 	std::string text; 
 	if (!read_file(p1.string(), text))
 	{
-		std::cerr << "ÎÞ·¨´ò¿ªÎÄ¼þ: " << p1.string() << '\n';
+		std::cerr << "æ— æ³•æ‰“å¼€æ–‡ä»¶: " << p1.string() << '\n';
 		return 2;
 	}
 	auto r1 = parse(text);
 	if (!(r1.ok))
 	{
-	std::cerr << "½âÎöÊ§°Ü " <<r1.error_pos<<'\n';
+	std::cerr << "è§£æžå¤±è´¥ " <<r1.error_pos<<'\n';
 	return 3;
 	}
 	if (input3 == "--pretty")
@@ -69,7 +69,7 @@ int main(int argc,char*argv[])
 		std::cout << to_string(*r1.root) << '\n';
 	else
 	{
-		std::cerr << " jsoncli <ÎÄ¼þ> --pretty|--minify " << '\n';
+		std::cerr << " jsoncli <æ–‡ä»¶> --pretty|--minify " << '\n';
 		return 1;
 	}
 	return 0;

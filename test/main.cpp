@@ -4,7 +4,7 @@
 #include<string_view>
 #include<fstream>
 #include "myminjson.h"
-//½âÎö£¬²¢Êä³öÄÚÈİ
+//è§£æï¼Œå¹¶è¾“å‡ºå†…å®¹
 void doit(std::string_view text,JSON&node)
 {
 	std::string out;
@@ -22,10 +22,10 @@ void doit(std::string_view text,JSON&node)
 	}
 
 }
-//¶ÁÈ¡ÎÄ¼şĞÅÏ¢²¢¿½±´
+//è¯»å–æ–‡ä»¶ä¿¡æ¯å¹¶æ‹·è´
 bool dofile(const char* filename, JSON& node)
 {
-	std::ifstream fin(filename, std::ios::binary);//std::ios::binary¶ş½øÖÆÄ£Ê½£¬²»×öÈÎºÎ×ª»»
+	std::ifstream fin(filename, std::ios::binary);//std::ios::binaryäºŒè¿›åˆ¶æ¨¡å¼ï¼Œä¸åšä»»ä½•è½¬æ¢
 	if (!fin.is_open())
 	{
 		std::cout << "can not open file : " << filename << '\n';
@@ -33,11 +33,11 @@ bool dofile(const char* filename, JSON& node)
 	}
 	std::string data;
 	fin.seekg(0, std::ios::end);
-	auto len = fin.tellg();//»ñÈ¡³¤¶È
+	auto len = fin.tellg();//è·å–é•¿åº¦
 	fin.seekg(0, std::ios::beg);
 
 	data.resize(static_cast<size_t>(len));
-	fin.read(&data[0], static_cast<std::streamsize>(len));//¿½±´´ÓfinÖĞ¶ÁÈ¡³¤¶ÈlenÊı¾İµ½data
+	fin.read(&data[0], static_cast<std::streamsize>(len));//æ‹·è´ä»finä¸­è¯»å–é•¿åº¦lenæ•°æ®åˆ°data
 	fin.close();
 
 	doit(data, node);
@@ -68,8 +68,8 @@ void create_objects()
 	};
 
 
-	//===== 1.Video ¶ÔÏó =====
-	// ===== 1. Video ¶ÔÏó =====
+	//===== 1.Video å¯¹è±¡ =====
+	// ===== 1. Video å¯¹è±¡ =====
 	root = std::make_unique<JSON>();
 	root->set_object();
 	add_string_to_object(root.get(), "name", "Jack (\"Bee\") Nimble");
@@ -88,7 +88,7 @@ void create_objects()
 	root.reset();
 
 
-	//=====2. days of week ×Ö·û´®Êı×é =====
+	//=====2. days of week å­—ç¬¦ä¸²æ•°ç»„ =====
 	root = std::make_unique<JSON>();
 	root->set_array();
 	for (i = 0; i < 7; i++)
@@ -100,7 +100,7 @@ void create_objects()
 	root.reset();
 
 
-	//=====3. matrix¶şÎ¬Êı×é =====
+	//=====3. matrixäºŒç»´æ•°ç»„ =====
 	root = std::make_unique<JSON>();
 	root->set_array();
 	for (i = 0; i < 3; i++)
@@ -118,7 +118,7 @@ void create_objects()
 	root.reset();
 
 
-	//=====4. galleryÍ¼Æ¬¶ÔÏó =====
+	//=====4. galleryå›¾ç‰‡å¯¹è±¡ =====
 	root = std::make_unique<JSON>();
 	root->set_object();
 
@@ -137,7 +137,7 @@ void create_objects()
 	add_string_to_object(thm.get(), "Width", "100");
 	root->emplace( "Thumbnail", std::move(thm));
 
-	// IDs intÊı×é
+	// IDs intæ•°ç»„
 	auto id_arr = std::make_unique<JSON>();
 	id_arr->set_array();
 	for (int k = 0; k < 4; k++)
@@ -153,7 +153,7 @@ void create_objects()
 	root.reset();
 
 
-	//=====5. records¼ÇÂ¼Êı×é =====
+	//=====5. recordsè®°å½•æ•°ç»„ =====
 	root = std::make_unique<JSON>();
 	root->set_array();
 	for (i = 0; i < 2; i++)

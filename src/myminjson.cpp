@@ -1,4 +1,4 @@
-﻿#include"myminjson.h"
+#include"myminjson.h"
 #include<string>
 #include<memory>
 #include<iostream>
@@ -28,7 +28,7 @@ bool is_equal(const std::string_view s1, const std::string_view s2)
 
 }
 
-size_t parse_number(std::string_view input, size_t pos, JSON& node, size_t& err_pos)
+size_t parse_number(std::string_view input, size_t pos, JSON& node, size_t& err_pos,SaxParser*sax)
 {
 	err_pos = std::string_view::npos;
 	if (pos >= input.size()) { err_pos = pos; return std::string_view::npos; }
@@ -81,7 +81,8 @@ size_t parse_number(std::string_view input, size_t pos, JSON& node, size_t& err_
 		// 理论上不会到这里，因为格式已经校验过
 		err_pos = pos; return std::string_view::npos;
 	}
-
+	if (sax && sax->on_number)sax->on_number(d);
+	if (sax)return i;
 	node.set_number(d);
 	return i;
 }
@@ -153,7 +154,7 @@ constexpr unsigned char firstByteMark[7] = { 0x00, 0x00, 0xC0, 0xE0, 0xF0, 0xF8,
 
 //解析字符串
 template<typename T>
-size_t parse_string(std::string_view input, size_t pos,T&& node, size_t& err_pos)
+size_t parse_string(std::string_view input, size_t pos,T&& node, size_t& err_pos,SaxParser*sax)
 {
 	
 	unsigned h = 0;
@@ -282,6 +283,8 @@ size_t parse_string(std::string_view input, size_t pos,T&& node, size_t& err_pos
 	++pos;
 	if constexpr (std::is_same_v<std::decay_t<T>, JSON>)
 	{
+		if (sax && sax->on_string)sax->on_string(std::move(out_buf));
+		if (sax)return pos;
 		//输出到JSON节点
 		node.set_string(std::move(out_buf));
 	}
@@ -378,7 +381,7 @@ JSON& JSON::emplace_child_pool(JsonPool& pool) {
 	return *children.back();  // 返回 children 里的那个
 }
 //解析数组
-size_t parse_array(std::string_view input, size_t pos, JSON& node, size_t &err_pos,int depth, JsonPool* pool )
+size_t parse_array(std::string_view input, size_t pos, JSON& node, size_t &err_pos,int depth, JsonPool* pool, SaxParser* sax)
 {
 	if (depth >= kMaxDepth)
 	{ 
@@ -396,19 +399,27 @@ size_t parse_array(std::string_view input, size_t pos, JSON& node, size_t &err_p
 		err_pos = pos;
 		return std::string_view::npos;
 	}
-	node.set_array();
+	if (sax && sax->on_array_start)sax->on_array_start();
+	if(!sax)node.set_array();
 	pos++;
 	pos=skip(input, pos);
 	if (pos < input.size() && input[pos] == ']')
 	{
 		pos++;
+		if (sax && sax->on_array_end)sax->on_array_end();
 		return pos;
 	}
 	while (true)
 	{
-		
-		JSON& child_node = pool ? node.emplace_child_pool(*pool) : node.emplace_child();
-		pos = parse_value(input, pos, child_node, err_pos,depth+1,pool);
+		if (sax)
+		{ 
+			JSON dummy;
+			pos=parse_value(input, pos, dummy, err_pos, depth + 1, pool, sax); 
+		}
+		else {
+			JSON& child_node = pool ? node.emplace_child_pool(*pool) : node.emplace_child();
+			pos = parse_value(input, pos, child_node, err_pos, depth + 1, pool);
+		}
 		if (pos == std::string_view::npos)//如果为空size_t为无符号不能写<0
 		{
 			return std::string_view::npos;//找不到、无效位置、解析失败 代表值-1
@@ -424,6 +435,7 @@ size_t parse_array(std::string_view input, size_t pos, JSON& node, size_t &err_p
 		if (input[pos] == ']')
 		{
 			pos++;
+			if (sax && sax->on_array_end)sax->on_array_end();
 			break;//读取结束
 		}
 		if (input[pos] != ',')
@@ -438,7 +450,7 @@ size_t parse_array(std::string_view input, size_t pos, JSON& node, size_t &err_p
 }
 
 //解析json对象
-size_t parse_object(std::string_view input, size_t pos, JSON& node, size_t&err_pos,int depth, JsonPool* pool )
+size_t parse_object(std::string_view input, size_t pos, JSON& node, size_t&err_pos,int depth, JsonPool* pool, SaxParser* sax)
 {
 	//err_pos = std::string_view::npos;
 	if (depth >= kMaxDepth) 
@@ -457,31 +469,43 @@ size_t parse_object(std::string_view input, size_t pos, JSON& node, size_t&err_p
 		err_pos = pos;
 		return std::string_view::npos;
 	}
-	node.set_object();
+	if (sax && sax->on_object_start)sax->on_object_start();
+	if(!sax)node.set_object();
 	pos++;
 	pos = skip(input, pos);
 	if (pos < input.size() && input[pos] == '}')
 	{
+		if (sax && sax->on_object_end)sax->on_object_end();
 		pos++;
 		return pos;
 	}
 	while (true)
 	{
 		std::string key;//解析key
-		pos = parse_string(input, pos, key, err_pos);
+		pos = parse_string(input, pos, key, err_pos, sax);
 		if (pos == std::string_view::npos)
 		{
 			return std::string_view::npos;
 		}
-		pos = skip(input, pos); 
-		if (pos >= input.size() || input[pos] != ':')      
+		if (sax && sax->on_key)sax->on_key(key);
+		
+		pos = skip(input, pos);
+		if (pos >= input.size() || input[pos] != ':')
 		{
 			err_pos = pos;
 			return std::string_view::npos;
 		}
 		pos++;//跳出：
-		//解析value
 		std::unique_ptr<JSON> child;
+		if (sax)
+		{
+			JSON dummy;
+			pos = parse_value(input, pos, dummy, err_pos, depth + 1, pool, sax);
+		}
+		else
+		//解析value
+	{
+		
 		if (pool) {
 			void* mem = pool->allocate(sizeof(JSON));//从池里拿内存
 			JSON* raw = new (mem) JSON();//会再分配内存，而是直接在 mem指向的那块内存上调用 JSON 的构造函数
@@ -491,13 +515,15 @@ size_t parse_object(std::string_view input, size_t pos, JSON& node, size_t&err_p
 		else {
 			child = std::make_unique<JSON>();
 		}
-		pos = parse_value(input, pos, *child, err_pos, depth+1, pool);
+		pos = parse_value(input, pos, *child, err_pos, depth + 1, pool, sax);
+		node.emplace(key, std::move(child));
+	}
 		if (pos == std::string_view::npos)
 			return std::string_view::npos;
 		//保存节点
 		//child->set_key(std::move(key));
 		//std::cout << "[DEBUG] key = [" << key << "]\n";
-		node.emplace(key, std::move(child));
+		
 		//跳过空白，检查逗号或结束符
 		pos = skip(input, pos);
 		if (pos >= input.size())
@@ -510,6 +536,7 @@ size_t parse_object(std::string_view input, size_t pos, JSON& node, size_t&err_p
 		if (input[pos] == '}')
 		{
 			pos++; // 跳过 '}'
+			if (sax && sax->on_object_end)sax->on_object_end();
 			return pos; // 正常返回
 		}
 
@@ -533,7 +560,7 @@ size_t parse_object(std::string_view input, size_t pos, JSON& node, size_t&err_p
 
 
 //解析任意json值返回的是读到哪里了
-size_t parse_value(std::string_view input, size_t pos, JSON& node, size_t& err_pos,int depth, JsonPool* pool)
+size_t parse_value(std::string_view input, size_t pos, JSON& node, size_t& err_pos,int depth, JsonPool* pool,SaxParser *sax)
 {
 	pos = skip(input, pos);
 
@@ -546,6 +573,8 @@ size_t parse_value(std::string_view input, size_t pos, JSON& node, size_t& err_p
 
 	if (c == 'n') {                                 //先判首字符再比长度
 		if (pos + 4 <= input.size() && input.compare(pos, 4, "null") == 0) {
+			if (sax && sax->on_null)sax->on_null();
+			if (sax)return pos + 4;
 			node.set_null();
 			return pos + 4;
 		}
@@ -553,6 +582,8 @@ size_t parse_value(std::string_view input, size_t pos, JSON& node, size_t& err_p
 	}
 	if (c == 't') {
 		if (pos + 4 <= input.size() && input.compare(pos, 4, "true") == 0) {
+			if (sax && sax->on_bool)sax->on_bool(true);
+			if (sax)return pos + 4;
 			node.set_bool(1);
 			return pos + 4;
 		}
@@ -560,6 +591,8 @@ size_t parse_value(std::string_view input, size_t pos, JSON& node, size_t& err_p
 	}
 	if (c == 'f') {
 		if (pos + 5 <= input.size() && input.compare(pos, 5, "false") == 0) {
+			if (sax && sax->on_bool)sax->on_bool(false);
+			if (sax)return pos + 5;
 			node.set_bool(0);
 			return pos + 5;
 		}
@@ -567,19 +600,19 @@ size_t parse_value(std::string_view input, size_t pos, JSON& node, size_t& err_p
 	}
 	if (c == '\"')//如果为“则为字符串开头
 	{
-		return parse_string(input, pos, node, err_pos);
+		return parse_string(input, pos, node, err_pos,sax);
 	}
 	if (c =='-' || std::isdigit(static_cast<unsigned char>(c)))//判断字符是不是0~9 阿拉伯数字。
 	{
-		return parse_number(input, pos, node, err_pos);
+		return parse_number(input, pos, node, err_pos,sax);
 	}
 	if (c == '[')
 	{
-		return parse_array(input, pos, node, err_pos,depth,pool);
+		return parse_array(input, pos, node, err_pos,depth,pool,sax);
 	}
 	if (c == '{')
 	{
-		return parse_object(input, pos, node, err_pos,depth,pool);
+		return parse_object(input, pos, node, err_pos,depth,pool,sax);
 	}
 	err_pos = pos;
 	return std::string_view::npos;
@@ -1103,6 +1136,17 @@ ParseResult parse(std::string_view input)
 	}*/
 	return r;//方便后面调用知道错误坐标
 
+}
+std::size_t JSON::parse_sax(const std::string& text, SaxParser& sp, std::size_t& err_pos)
+{
+	JSON dummy;
+	err_pos = std::string_view::npos;
+	std::size_t end = parse_value(text, 0, dummy, err_pos, 0, nullptr, &sp);
+	if (err_pos != std::string_view::npos || end == std::string_view::npos)return std::string_view::npos;
+	end = skip(text, end);
+	if (end != text.size()) { err_pos = end; return std::string_view::npos; }
+	if (sp.on_document_end)sp.on_document_end();
+	return end;
 }
 void add_string_to_object(JSON* parent, std::string key, std::string value)
 {

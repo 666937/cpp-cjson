@@ -6,22 +6,22 @@
 #include <string>
 
 int main(int argc, char* argv[])
-{//¼ì²éÃüÁîĞĞÊäÈë²ÎÊı²¿·Ö
+{//æ£€æŸ¥å‘½ä»¤è¡Œè¾“å…¥å‚æ•°éƒ¨åˆ†
     if (argc < 2) {
         std::cerr << "usage: " << argv[0] << " <json file> [runs]\n";
         return 2;
     }
-    int runs = (argc >= 3) ? std::atoi(argv[2]) : 20;//atoi°Ñc×Ö·û´®½âÎö³Éint
-    //ÎÄ¼şĞ´Èë´ò¿ª
+    int runs = (argc >= 3) ? std::atoi(argv[2]) : 20;//atoiæŠŠcå­—ç¬¦ä¸²è§£ææˆint
+    //æ–‡ä»¶å†™å…¥æ‰“å¼€
     std::ifstream in(argv[1], std::ios::binary);
     if (!in) {
         std::cerr << "cannot open " << argv[1] << '\n';
         return 2;
     }
     std::string buf((std::istreambuf_iterator<char>(in)),
-        std::istreambuf_iterator<char>());//´ÓinµÚÒ»¸ö×Ö·û¿ªÊ¼Ö±µ½ÎÄ¼ş½áÊø
+        std::istreambuf_iterator<char>());//ä»inç¬¬ä¸€ä¸ªå­—ç¬¦å¼€å§‹ç›´åˆ°æ–‡ä»¶ç»“æŸ
     std::cout << "input: " << buf.size() / 1024.0 << " KB, runs: " << runs << "\n";
-    //¼ÆÊ±²¿·Ö
+    //è®¡æ—¶éƒ¨åˆ†
     double total = 0, best = 1e9;
     for (int i = 0; i < runs; ++i) {
         auto t0 = std::chrono::steady_clock::now();
@@ -36,7 +36,7 @@ int main(int argc, char* argv[])
         if (ms < best) best = ms;
     }
     std::cout << "avg: " << total / runs << " ms   best: " << best << " ms\n";
-    // CSVĞĞ£ºCSV,´óĞ¡MB,Æ½¾ùms £¨¹©½×¶ÎËÄ»ã×ÜÓÃ£©
+    // CSVè¡Œï¼šCSV,å¤§å°MB,å¹³å‡ms ï¼ˆä¾›é˜¶æ®µå››æ±‡æ€»ç”¨ï¼‰
     std::cout << "CSV," << buf.size() / 1048576.0 << "," << total / runs << "\n";
     return 0;
 }

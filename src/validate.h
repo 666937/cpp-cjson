@@ -1,13 +1,13 @@
 #pragma once
 #include"myminjson.h"
 #include<variant>
-//schema²âÊÔÍ·ÎÄ¼ş
-namespace myjson {//×¨ÊôÃüÃû¿Õ¼ä
+//schemaæµ‹è¯•å¤´æ–‡ä»¶
+namespace myjson {//ä¸“å±å‘½åç©ºé—´
 std::string type_name(const JSON& v);
 struct ValidationError{
     std::string path;   
     std::string msg;    
-};//´íÎóµÄÂ·¾¶ºÍ´íÎóÀàĞÍ
+};//é”™è¯¯çš„è·¯å¾„å’Œé”™è¯¯ç±»å‹
 std::vector<ValidationError> validate(const JSON& data, const JSON& schema);//
 void validate_p(const JSON& data,const JSON& schema,std::string& path,std::vector<ValidationError>& err);
 }

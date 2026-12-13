@@ -13,7 +13,9 @@ endif()
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
-
+if(MSVC)
+	add_compile_options(/utf-8)
+endif()
 set(MYJSON_POOL_THRESHOLD "65536" CACHE STRING
     "池启用阈值(字节)：65536=默认 | 0=强制全走池(回归测试) | SIZE_MAX=完全关池(基准对比)")
 
@@ -24,7 +26,7 @@ add_library(myminjson STATIC
     src/memorypool.cpp
     src/validate.h
     src/validate.cpp     
-)
+ "src/sax.h" )
 
 target_include_directories(myminjson PUBLIC ${PROJECT_SOURCE_DIR}/src)
 target_compile_definitions(myminjson PRIVATE MYJSON_POOL_THRESHOLD=${MYJSON_POOL_THRESHOLD})
@@ -34,7 +36,7 @@ if(MYJSON_ASAN)
     target_compile_options(myminjson PUBLIC /fsanitize=address)
 endif()
 
-add_executable(myminjson_test test/main.cpp )
+add_executable(myminjson_test test/main.cpp  "src/sax.h" )
 target_link_libraries(myminjson_test PRIVATE myminjson)
 
 set_target_properties(myminjson_test PROPERTIES
@@ -42,7 +44,7 @@ set_target_properties(myminjson_test PROPERTIES
 )
 
 # ========== JSONTestSuite runner ==========
-add_executable(jsontest_runner test/runner.cpp )
+add_executable(jsontest_runner test/runner.cpp  "src/sax.h" )
 target_link_libraries(jsontest_runner PRIVATE myminjson)
 
 set_target_properties(jsontest_runner PROPERTIES
@@ -50,7 +52,7 @@ set_target_properties(jsontest_runner PROPERTIES
 )
 
 # ========== MemoryPool 调试可执行文件 ==========
-add_executable(memorypool_debug test/memorypool_debug.cpp )
+add_executable(memorypool_debug test/memorypool_debug.cpp  "src/sax.h" )
 target_link_libraries(memorypool_debug PRIVATE myminjson)
 
 set_target_properties(memorypool_debug PROPERTIES
@@ -58,19 +60,26 @@ set_target_properties(memorypool_debug PROPERTIES
 )
 
 # ========== 解析基准测试（用 Release 构建跑） ==========
-add_executable(jsonbench test/bench.cpp )
+add_executable(jsonbench test/bench.cpp  "src/sax.h")
 target_link_libraries(jsonbench PRIVATE myminjson)
 
 set_target_properties(jsonbench PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
 )
 # ========== round-trip consistency test ==========
-add_executable(roundtrip test/roundtrip.cpp )
+add_executable(roundtrip test/roundtrip.cpp  "src/sax.h" )
 target_link_libraries(roundtrip PRIVATE myminjson)
 set_target_properties(roundtrip PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
 )
 # ========== CLI ==========
-add_executable(jsoncli test/cli.cpp )
+add_executable(jsoncli test/cli.cpp  "src/sax.h" )
 target_link_libraries(jsoncli PRIVATE myminjson)
 set_target_properties(jsoncli PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin" )
+
+# ========== SAX 测试（独立 target， 新增） ==========
+add_executable(sax_test test/sax_text.cpp)
+target_link_libraries(sax_test PRIVATE myminjson)
+set_target_properties(sax_test PROPERTIES
+RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
+)

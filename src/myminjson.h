@@ -5,6 +5,7 @@
 #include<vector>
 #include<iostream>
 #include"memorypool.h"
+#include"sax.h"
 constexpr int myjson_IsReference = 256;
 constexpr int myjson_StringIsConst = 512;
 class JSON
@@ -21,7 +22,7 @@ public:
         Object
     };
 
-    // ===== ¹¹Ôìº¯Êı =====
+    // ===== æ„é€ å‡½æ•° =====
     JSON() = default;
     explicit JSON(Type t) : type(t) {}
     JSON(Type t, double num) :type(t) {
@@ -40,12 +41,12 @@ public:
     void operator delete(void* ptr) noexcept {
         auto* p = static_cast<JSON*>(ptr);
         if (!p->from_pool) {
-            ::operator delete(ptr);  // ¶Ñ¶ÔÏó£ºÕı³£ÊÍ·Å
+            ::operator delete(ptr);  // å †å¯¹è±¡ï¼šæ­£å¸¸é‡Šæ”¾
         }
-        // ³Ø¶ÔÏó£º²»ÊÍ·Å£¬ÓÉ³ØÍ³Ò»¹ÜÀí
+        // æ± å¯¹è±¡ï¼šä¸é‡Šæ”¾ï¼Œç”±æ± ç»Ÿä¸€ç®¡ç†
     }
 
-    // ===== ¶ÁÈ¡£¨const£© =====
+    // ===== è¯»å–ï¼ˆconstï¼‰ =====
     Type get_type() const noexcept { return type; }
     double get_valuedouble() const noexcept { return valuedouble; }
     int get_valueint() const noexcept { return valueint; }
@@ -60,7 +61,7 @@ public:
         return children;
     }
 
-    // ===== ĞŞ¸Ä =====
+    // ===== ä¿®æ”¹ =====
     void set_key(std::string s)
     {
         //std::cout << "[DEBUG] set_key received = [" << s << "]\n";
@@ -104,13 +105,13 @@ public:
         type = Type::Object;
     }
 
-    // ===== ×Ó½Úµã¹ÜÀí =====
+    // ===== å­èŠ‚ç‚¹ç®¡ç† =====
     JSON& emplace_child()
     {
         children.push_back(std::make_unique<JSON>());
         return *children.back();
-        //back()·µ»Ø vector×îºóÒ»¸öÔªËØµÄÒıÓÃ£¬
-        // Ò²¾ÍÊÇ std::unique_ptr<JSON>&£¨ÈİÆ÷Àï´æµÄÊÇÖÇÄÜÖ¸Õë£©
+        //back()è¿”å› vectoræœ€åä¸€ä¸ªå…ƒç´ çš„å¼•ç”¨ï¼Œ
+        // ä¹Ÿå°±æ˜¯ std::unique_ptr<JSON>&ï¼ˆå®¹å™¨é‡Œå­˜çš„æ˜¯æ™ºèƒ½æŒ‡é’ˆï¼‰
     }
     JSON& emplace_child_pool(JsonPool& pool);
     
@@ -123,8 +124,8 @@ public:
     void insert_in_array(size_t idx, std::unique_ptr<JSON> newitem);
     void replace_in_array(size_t idx, std::unique_ptr<JSON> newitem);
     void replace_in_object(std::string key, std::unique_ptr<JSON> newitem);
-    
-    // ===== ÓÑÔª =====
+    static std::size_t parse_sax(const std::string& text, SaxParser& sp, std::size_t& err_pos);
+    // ===== å‹å…ƒ =====
     friend std::unique_ptr<JSON>clone(const JSON* item, bool recurse);
     friend std::unique_ptr<JSON> create_null(void);
     friend std::unique_ptr<JSON> create_true(void);
@@ -142,9 +143,9 @@ private:
     int valueint = 0;
     double valuedouble = 0.0;
     std::string key;
-    bool from_pool = false;  // ±ê¼ÇÊÇ·ñÀ´×ÔÄÚ´æ³Ø
+    bool from_pool = false;  // æ ‡è®°æ˜¯å¦æ¥è‡ªå†…å­˜æ± 
 };
-//ÓÃÓÚ²âÊÔ JSONTestSuiteµÄÀà
+//ç”¨äºæµ‹è¯• JSONTestSuiteçš„ç±»
 struct ParseResult
 {
     std::shared_ptr<JsonPool> pool;
@@ -154,57 +155,58 @@ struct ParseResult
 };
 
 ParseResult parse(std::string_view input);
-//½âÎöÈÎÒâjsonÖµ
-extern size_t parse_value(std::string_view input, size_t pos, JSON& node, size_t& err_pos, int depth, JsonPool* pool = nullptr);
-extern size_t parse_array(std::string_view input, size_t pos, JSON& node, size_t& err_pos, int depth, JsonPool* pool = nullptr);
-extern size_t parse_object(std::string_view input, size_t pos, JSON& node, size_t& err_pos, int depth, JsonPool* pool = nullptr);
-//½« cJSON ½Úµã×ª»»Îª×Ö·û´®£¨·Ö·¢µ½¾ßÌåÀàĞÍµÄ´òÓ¡º¯Êı£©
+//è§£æä»»æ„jsonå€¼
+extern size_t parse_value(std::string_view input, size_t pos, JSON& node, size_t& err_pos, int depth, JsonPool* pool = nullptr,SaxParser*sax=nullptr);
+extern size_t parse_array(std::string_view input, size_t pos, JSON& node, size_t& err_pos, int depth, JsonPool* pool = nullptr, SaxParser* sax = nullptr);
+extern size_t parse_object(std::string_view input, size_t pos, JSON& node, size_t& err_pos, int depth, JsonPool* pool = nullptr, SaxParser* sax = nullptr);
+extern size_t parse_number(std::string_view input, size_t pos, JSON& node, size_t& err_pos, SaxParser* sax=nullptr);
+//å°† cJSON èŠ‚ç‚¹è½¬æ¢ä¸ºå­—ç¬¦ä¸²ï¼ˆåˆ†å‘åˆ°å…·ä½“ç±»å‹çš„æ‰“å°å‡½æ•°ï¼‰
 extern  void print_value(JSON& item, int depth, int fmt, std::string& out);
-//»ñµÃÊı×é³¤¶Èvector
+//è·å¾—æ•°ç»„é•¿åº¦vector
 extern size_t array_size(JSON* array);
-//»ñµÃÌØ¶¨µÄ½Úµã
+//è·å¾—ç‰¹å®šçš„èŠ‚ç‚¹
 extern const JSON* get_array_item(const JSON* children, size_t idx);
-//»ñµÃÌØ¶¨µÄ½ÚµãÄÚÈİ°´¼üÃû²éÕÒ
+//è·å¾—ç‰¹å®šçš„èŠ‚ç‚¹å†…å®¹æŒ‰é”®åæŸ¥æ‰¾
 extern const JSON* get_object_item(const JSON* children, std::string_view key);
-/* ´ÓÕûĞÍÊı×é´´½¨ JSON Êı×é */
+/* ä»æ•´å‹æ•°ç»„åˆ›å»º JSON æ•°ç»„ */
 extern std::unique_ptr<JSON>create_int_array(const int* number, int count);
-/* ´Óµ¥¾«¶È¸¡µãÊı×é´´½¨ JSON Êı×é */
+/* ä»å•ç²¾åº¦æµ®ç‚¹æ•°ç»„åˆ›å»º JSON æ•°ç»„ */
 extern std::unique_ptr<JSON>create_float_array(const float* numbers, int count);
-/* ´ÓË«¾«¶È¸¡µãÊı×é´´½¨ JSON Êı×é */
+/* ä»åŒç²¾åº¦æµ®ç‚¹æ•°ç»„åˆ›å»º JSON æ•°ç»„ */
 extern std::unique_ptr<JSON>create_double_array(const double* numbers, int count);
-/* ´Ó×Ö·û´®Êı×é´´½¨ JSON Êı×é */
+/* ä»å­—ç¬¦ä¸²æ•°ç»„åˆ›å»º JSON æ•°ç»„ */
 extern std::unique_ptr<JSON>create_string_array(const std::string* numbers, int count);
 
-// array½Úµã×·¼Ó×Ó½Úµã£¬½Ó¹ÜitemËùÓĞÈ¨Ìí¼Ó½Úµãµ½Î²²¿
+// arrayèŠ‚ç‚¹è¿½åŠ å­èŠ‚ç‚¹ï¼Œæ¥ç®¡itemæ‰€æœ‰æƒæ·»åŠ èŠ‚ç‚¹åˆ°å°¾éƒ¨
 //extern void push_back(std::unique_ptr<JSON> item);
-//Ìí¼Ó½Úµãµ½¶ÔÏóÎ²²¿
+//æ·»åŠ èŠ‚ç‚¹åˆ°å¯¹è±¡å°¾éƒ¨
 //extern void emplace( std::string key, std::unique_ptr<JSON>item);
 
 
-//¿½±´Ñ¡ÔñfalseÇ³¿½±´£¬trueÉî¿½±´
+//æ‹·è´é€‰æ‹©falseæµ…æ‹·è´ï¼Œtrueæ·±æ‹·è´
 extern std::unique_ptr<JSON>clone(const JSON* item, bool recurse);
-/* Ñ¹Ëõjson×Ö·û´®£ºÒÆ³ıËùÓĞ¿Õ°××Ö·û*/
+/* å‹ç¼©jsonå­—ç¬¦ä¸²ï¼šç§»é™¤æ‰€æœ‰ç©ºç™½å­—ç¬¦*/
 extern void minify(std::string& json);
-//Íù¶ÔÏóÀï¼ÓÒ»¸ö×Ö·û
+//å¾€å¯¹è±¡é‡ŒåŠ ä¸€ä¸ªå­—ç¬¦
 extern void add_string_to_object(JSON* parent,std::string key, std::string value);
-//Íù¶ÔÏóÀï¼ÓÒ»¸öÊı×Ö
+//å¾€å¯¹è±¡é‡ŒåŠ ä¸€ä¸ªæ•°å­—
 extern void add_number_to_object(JSON* parent, std::string key, double value);
-//Íù¶ÔÏóÀïÌí¼ÓÒ»¸ö²¼¶ûÖµ
+//å¾€å¯¹è±¡é‡Œæ·»åŠ ä¸€ä¸ªå¸ƒå°”å€¼
 extern void add_bool_to_object(JSON* parent, std::string key, bool value);
-//Íù¶ÔÏóÀï¼ÓÒ»¸ö×Ó¶ÔÏó
+//å¾€å¯¹è±¡é‡ŒåŠ ä¸€ä¸ªå­å¯¹è±¡
 extern std::unique_ptr<JSON>make_object();
-//ÍùÊı×éÀï¼ÓÒ»¸ö×Ó¶ÔÏó
+//å¾€æ•°ç»„é‡ŒåŠ ä¸€ä¸ªå­å¯¹è±¡
 extern void add_object_to_array(JSON* parent);
-//ÍùÊı×éÀï¼ÓÒ»¸ö×Ö·û´®
+//å¾€æ•°ç»„é‡ŒåŠ ä¸€ä¸ªå­—ç¬¦ä¸²
 extern void add_string_to_array(JSON* parent, std::string value);
-//ÍùÊı×éÀïÌí¼ÓÒ»¸öÊı×Ö
+//å¾€æ•°ç»„é‡Œæ·»åŠ ä¸€ä¸ªæ•°å­—
 extern void add_number_to_array(JSON* parent, double value);
-//json´òÓ¡
+//jsonæ‰“å°
 extern std::string to_string(JSON& node);
-//json´òÓ¡ÃÀ»¯
+//jsonæ‰“å°ç¾åŒ–
 extern std::string to_string_pretty(JSON& node);
 template<typename T>
-size_t parse_string(std::string_view input, size_t pos, T&& node, size_t& err_pos);
+size_t parse_string(std::string_view input, size_t pos, T&& node, size_t& err_pos,SaxParser*sax=nullptr);
 
 JSON* create_null(JsonPool& pool);
 JSON* create_bool(JsonPool& pool, bool value);

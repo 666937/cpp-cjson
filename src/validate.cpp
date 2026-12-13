@@ -1,5 +1,5 @@
 #include"validate.h"
-namespace myjson {//ÀàĞÍ»ñÈ¡²¢×ª»»³É×Ö·û´®¸ñÊ½
+namespace myjson {//ç±»å‹è·å–å¹¶è½¬æ¢æˆå­—ç¬¦ä¸²æ ¼å¼
     std::string type_name(const JSON& v)
     {
         switch (v.get_type()) {
@@ -13,26 +13,26 @@ namespace myjson {//ÀàĞÍ»ñÈ¡²¢×ª»»³É×Ö·û´®¸ñÊ½
         default: return "error";
         }
     }
-    //data£º¡°µ±Ç°ÕâÒ»²ãÒª±»¼ì²éµÄÊı¾İ¡±
-    // ¡ª¡ª×¢ÒâÊÇ¡°µ±Ç°²ã¡±£¬µİ¹é½øÈ¥ºó´«µÄÊÇ×Ó½Úµã£¬²»ÊÇÕû¸öÊı¾İ
-   //schema£º¡°µ±Ç°ÕâÒ»²ãµÄ¹æÔò¡±
-   // ¡ª¡ªÍ¬Ñù£¬µİ¹éÊ±´«×Ó schema
-    // path ÊÇ JSON Â·¾¶
-    // ¡ª¡ªÃèÊö¡°´íÎó·¢ÉúÔÚÊı¾İÊ÷µÄÄÄ¸öÎ»ÖÃ¡±µÄ×Ö·û´®
-    std::vector<ValidationError>validate(const JSON& data, const JSON& schema)//¼ì²éÀàĞÍ´íÎó²¢Ğ´Èë·µ»Ø
+    //dataï¼šâ€œå½“å‰è¿™ä¸€å±‚è¦è¢«æ£€æŸ¥çš„æ•°æ®â€
+    // â€”â€”æ³¨æ„æ˜¯â€œå½“å‰å±‚â€ï¼Œé€’å½’è¿›å»åä¼ çš„æ˜¯å­èŠ‚ç‚¹ï¼Œä¸æ˜¯æ•´ä¸ªæ•°æ®
+   //schemaï¼šâ€œå½“å‰è¿™ä¸€å±‚çš„è§„åˆ™â€
+   // â€”â€”åŒæ ·ï¼Œé€’å½’æ—¶ä¼ å­ schema
+    // path æ˜¯ JSON è·¯å¾„
+    // â€”â€”æè¿°â€œé”™è¯¯å‘ç”Ÿåœ¨æ•°æ®æ ‘çš„å“ªä¸ªä½ç½®â€çš„å­—ç¬¦ä¸²
+    std::vector<ValidationError>validate(const JSON& data, const JSON& schema)//æ£€æŸ¥ç±»å‹é”™è¯¯å¹¶å†™å…¥è¿”å›
     {
-        std::vector<ValidationError>err;//´íÎóÄÚÈİ
+        std::vector<ValidationError>err;//é”™è¯¯å†…å®¹
         if (schema.get_type() != JSON::Type::Object)
         {
             err.push_back({ "$", "invalid schema: schema must be an object" });
             return err;
         }
-        const JSON* t = get_object_item(&schema, "type");//»ñÈ¡typeÀïÃæµÄ¶ÔÓ¦Ãû³Æ
+        const JSON* t = get_object_item(&schema, "type");//è·å–typeé‡Œé¢çš„å¯¹åº”åç§°
         if (t == nullptr)
         {
             return err;
         }
-        if (t->get_type() != JSON::Type::String) {//ÅĞ¶Ï×Ö·ûÒòÎªÀïÃæÖ»ÓĞ×Ö·û£¬Êı×ÖºÍobjectÄ¿Ç°
+        if (t->get_type() != JSON::Type::String) {//åˆ¤æ–­å­—ç¬¦å› ä¸ºé‡Œé¢åªæœ‰å­—ç¬¦ï¼Œæ•°å­—å’Œobjectç›®å‰
             err.push_back({ "$", "invalid schema: type must be string" });
             return err;
         }
@@ -43,43 +43,43 @@ namespace myjson {//ÀàĞÍ»ñÈ¡²¢×ª»»³É×Ö·û´®¸ñÊ½
         }
         return err;
     }
-    void validate_p(const JSON& data, const JSON& schema, std::string& path, std::vector<ValidationError>& err)//µİ¹é¼ì²é
+    void validate_p(const JSON& data, const JSON& schema, std::string& path, std::vector<ValidationError>& err)//é€’å½’æ£€æŸ¥
     {
-        const JSON* t1 = get_object_item(&schema, "type");//²éÕÒÁ½¸öÃû³Æ
+        const JSON* t1 = get_object_item(&schema, "type");//æŸ¥æ‰¾ä¸¤ä¸ªåç§°
         const JSON* t2 = get_object_item(&schema, "properties");
-        if (t1)//Ö»×ö¼ì²é
+        if (t1)//åªåšæ£€æŸ¥
         {
             if (t1->get_type() != JSON::Type::String)
             {
                 err.push_back({ path, "invalid schema: type must be string" });
                 return;
             }
-            const std::string& expected = t1->string_value();//»ñÈ¡Ô¤ÆÚtypeÃû³Æ
-            std::string actual = type_name(data);//Êµ¼ÊtypeÃû³Æ
+            const std::string& expected = t1->string_value();//è·å–é¢„æœŸtypeåç§°
+            std::string actual = type_name(data);//å®é™…typeåç§°
             if (actual != expected) {
                 err.push_back({ path, "expected " + expected + ", got " + actual });
                 return;
             }
         }
-        if (t2)//´æÔÚ properties ËµÃ÷ÓĞ×Ó schema£¬Öğ¸öµİ¹é¼ì²é
+        if (t2)//å­˜åœ¨ properties è¯´æ˜æœ‰å­ schemaï¼Œé€ä¸ªé€’å½’æ£€æŸ¥
         {
-            if (t2->get_type() != JSON::Type::Object)//±ØĞëÊÇobjectÀàĞÍ
+            if (t2->get_type() != JSON::Type::Object)//å¿…é¡»æ˜¯objectç±»å‹
             {
                 err.push_back({ path, "invalid schema: type must be object" });
                 return;
             }
-            const auto& props = t2->getchildren();//»ñÈ¡×Óschema½Úµã
+            const auto& props = t2->getchildren();//è·å–å­schemaèŠ‚ç‚¹
             if (data.get_type() == JSON::Type::Object)
             {
                 for (const auto& schemachild : props)
                 {
-                    std::string key = schemachild->getkey();//»ñÈ¡×Ó schema µÄÊôĞÔÃû
-                    if (schemachild->get_type() != JSON::Type::Object)   // ÊØÎÀ£ºÑ­»·¿ªÍ·£¬¹Ü×¡ËùÓĞÂ·¾¶
+                    std::string key = schemachild->getkey();//è·å–å­ schema çš„å±æ€§å
+                    if (schemachild->get_type() != JSON::Type::Object)   // å®ˆå«ï¼šå¾ªç¯å¼€å¤´ï¼Œç®¡ä½æ‰€æœ‰è·¯å¾„
                     {
                         err.push_back({ path + "." + key, "invalid schema: property schema must be an object" });
                         continue;
                     }
-                    const JSON* datachild = get_object_item(&data, key);//È»ºóÔÙ´Î²éÊı¾İ
+                    const JSON* datachild = get_object_item(&data, key);//ç„¶åå†æ¬¡æŸ¥æ•°æ®
                       
                    if (datachild == nullptr)
                    {
@@ -91,7 +91,7 @@ namespace myjson {//ÀàĞÍ»ñÈ¡²¢×ª»»³É×Ö·û´®¸ñÊ½
                        continue;
                    }    
                     std::string newpath = path + "." + key;
-                    validate_p(*datachild, *schemachild, newpath, err);//¶¼Í¨¹ı¼ÌĞøµİ¹é
+                    validate_p(*datachild, *schemachild, newpath, err);//éƒ½é€šè¿‡ç»§ç»­é€’å½’
                 }
             }
         }
