@@ -30,6 +30,7 @@ bool is_equal(const std::string_view s1, const std::string_view s2)
 
 size_t parse_number(std::string_view input, size_t pos, JSON& node, size_t& err_pos,SaxParser*sax)
 {
+	bool is_float = false;
 	err_pos = std::string_view::npos;
 	if (pos >= input.size()) { err_pos = pos; return std::string_view::npos; }
 
@@ -62,6 +63,7 @@ size_t parse_number(std::string_view input, size_t pos, JSON& node, size_t& err_
 			err_pos = i; return std::string_view::npos;
 		}
 		while (i < input.size() && input[i] >= '0' && input[i] <= '9') ++i;
+		is_float= true;
 	}
 
 	// 4. 指数部分：e/E 后面必须至少有一位数字
@@ -72,19 +74,57 @@ size_t parse_number(std::string_view input, size_t pos, JSON& node, size_t& err_
 			err_pos = i; return std::string_view::npos;
 		}
 		while (i < input.size() && input[i] >= '0' && input[i] <= '9') ++i;
+		is_float= true;
 	}
 
-	// 5. 格式合法，用 from_chars 一次性转 double（保证精度）
-	double d = 0.0;
-	auto [ptr, ec] = std::from_chars(input.data() + pos, input.data() + i, d);
-	if (ec != std::errc{}) {
-		// 理论上不会到这里，因为格式已经校验过
-		err_pos = pos; return std::string_view::npos;
+	// 5. 格式合法，用 from_chars 
+	double d1 = 0.0;
+	int64_t d2 = 0;
+	if (is_float) {
+		auto [ptr, ec] = std::from_chars(input.data() + pos, input.data() + i, d1);
+
+		if (ec != std::errc{}) {
+			if (ec == std::errc::result_out_of_range && d1 == 0.0) {
+				// 下溢：归 0，接受（往下走）
+				if (sax && sax->on_number)sax->on_number(d1);
+				if (sax)return i;
+				node.set_double(d1);
+				return i;
+			}
+			else {
+				err_pos = pos; return std::string_view::npos;  // 上溢或其它错误：拒绝
+			}
+		}
+
+		if (sax && sax->on_number)sax->on_number(d1);
+		if (sax)return i;
+		node.set_double(d1);
+		return i;
 	}
-	if (sax && sax->on_number)sax->on_number(d);
-	if (sax)return i;
-	node.set_number(d);
-	return i;
+	else
+	{
+		auto [ptr, ec] = std::from_chars(input.data() + pos, input.data() + i, d2);
+
+		if (ec != std::errc{}) {
+			if (ec == std::errc::result_out_of_range) {
+				// 下溢：归 0，接受（往下走）
+				auto [ptr, ec] = std::from_chars(input.data() + pos, input.data() + i, d1);
+				if (sax && sax->on_number)sax->on_number(d1);
+				if (sax)return i;
+				node.set_double(d1);
+				return i;
+			}
+			else {
+				err_pos = pos; return std::string_view::npos;  // 上溢或其它错误：拒绝
+			}
+		}
+
+		if (sax && sax->on_number)sax->on_number(d2);
+		if (sax)return i;
+		node.set_int(d2);
+		return i;
+	}
+
 }
 
 /* 计算大于等于 x 的最小 2 的幂次（用于动态缓冲区扩容）
@@ -105,19 +145,36 @@ static int pow2gt(int x)
 //将数字转换为字符串
 static void format_number(JSON& item,std::string &out)
 {
-	const double d = item.get_valuedouble();
-	// to_chars 的 double 重载生成"最短往返表示"：把它读回来得到的 double 与原值严格相等。
-	// 所以 39.9041999 输出就是 39.9041999，不会像 "%f" 那样被截成 39.904200；
-	// 1.0 输出 "1"，1e-300 输出 "1e-300"，都不需要再分支判整型/科学计数法。
-	// 它不写结尾 '\0'，长度必须从返回的 ptr 算，不能用 append(buf)（那会读到栈垃圾）。
-	char buf[32];   // 最长形如 -1.7976931348623157e+308，24 字节，32 够
-	const auto res = std::to_chars(buf, buf + sizeof(buf), d);
-	if (res.ec != std::errc{})
-	{// 只可能是 buffer 太小；nan/inf 在解析阶段就被 from_chars 拒了
-		out.append("null");
-		return;
+	auto type = item.get_type();
+	if (type == JSON::Type::Number)
+	{
+		const double d1 = item.get_valuedouble();
+		// to_chars 的 double 重载生成"最短往返表示"：把它读回来得到的 double 与原值严格相等。
+		// 所以 39.9041999 输出就是 39.9041999，不会像 "%f" 那样被截成 39.904200；
+		// 1.0 输出 "1"，1e-300 输出 "1e-300"，都不需要再分支判整型/科学计数法。
+		// 它不写结尾 '\0'，长度必须从返回的 ptr 算，不能用 append(buf)（那会读到栈垃圾）。
+		char buf[32];   // 最长形如 -1.7976931348623157e+308，24 字节，32 够
+		const auto res = std::to_chars(buf, buf + sizeof(buf), d1);
+		if (res.ec != std::errc{})
+		{// 只可能是 buffer 太小；nan/inf 在解析阶段就被 from_chars 拒了
+			out.append("null");
+			return;
+		}
+		out.append(buf, static_cast<std::size_t>(res.ptr - buf));
 	}
-	out.append(buf, static_cast<std::size_t>(res.ptr - buf));
+	else 
+	{
+		const int64_t d2 = item.get_valueint();
+		char buf[32];
+		const auto res = std::to_chars(buf, buf + sizeof(buf), d2);
+		if (res.ec != std::errc{})
+		{
+			out.append("null");
+			return;
+		}
+		out.append(buf, static_cast<std::size_t>(res.ptr - buf));
+	}
+
 }
 
 
@@ -731,6 +788,9 @@ void print_value(JSON& item, int depth, int fmt, std::string& out)
 	case type::Number:
 		format_number(item, out);
 		break;
+	case type::Int:
+		format_number(item, out);
+		break;
 	case type::String:
 		print_string(out,item.string_value());
 		break;
@@ -1159,7 +1219,7 @@ void add_number_to_object(JSON* parent, std::string key, double value)
 {
 	if (!parent) return;
 	auto n = std::make_unique<JSON>();
-	n->set_number(value);
+	n->set_double(value);
 	parent->emplace(key,std::move(n));
 }
 void add_bool_to_object(JSON* parent, std::string key, bool value)
@@ -1193,7 +1253,7 @@ void add_number_to_array(JSON* parent, double value)
 {
 	if (!parent) return;
 	auto n = std::make_unique<JSON>();
-	n->set_number(value);
+	n->set_double(value);
 	parent->push_back( std::move(n));
 }
 std::string to_string(JSON& node)

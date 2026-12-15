@@ -95,6 +95,53 @@ def compare_values(a, b, path="$"):
     return "%s: %s vs %s" % (path, type(a).__name__, type(b).__name__)
 
 
+def check_jsontestsuite(ts_dir):
+    """对 JSONTestSuite/test_parsing 下的 y_ 文件做逐值比对。
+
+    y_ = 必须接受：先验证 C++ 能解析，再用 Python 的 json.loads
+    当裁判，比对「值 / 类型 / 数量」。返回 (passed, failed)。
+    """
+    passed = failed = 0
+    files = sorted(f for f in os.listdir(ts_dir)
+                   if f.endswith(".json") and f.startswith("y_"))
+    for name in files:
+        path = os.path.join(ts_dir, name)
+
+        # ① 权威答案：Python 自己解析原始文件
+        with open(path, "r", encoding="utf-8") as f:
+            try:
+                expected = json.loads(f.read())
+            except Exception as exc:
+                print("SKIP   %-40s python cannot parse (?) %s" % (name, exc))
+                failed += 1
+                continue
+
+        # ② 你的 C++ 解析并打印
+        rc, out, err = run_cli(path, "--minify")
+        if rc != 0:
+            print("FAIL   %-40s C++ rejected a y_ file: %s"
+                  % (name, err.decode("utf-8", "replace").strip()))
+            failed += 1
+            continue
+
+        # ③ 用 Python 解析你 C++ 的输出，再逐值比对
+        try:
+            got = json.loads(out.decode("utf-8"))
+        except Exception as exc:
+            print("FAIL   %-40s C++ output is not valid JSON (%s)" % (name, exc))
+            failed += 1
+            continue
+
+        msg = compare_values(expected, got)
+        if msg is None:
+            passed += 1
+        else:
+            print("FAIL   %-40s %s" % (name, msg))
+            failed += 1
+
+    return passed, failed
+
+
 def main():
     if not os.path.isfile(CLI):
         print("cli not found: %s" % CLI)
@@ -175,4 +222,15 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    rc = main()
+    if rc != 0:
+        sys.exit(rc)
+    ts = os.path.join(HERE, "JSONTestSuite", "test_parsing")
+    if os.path.isdir(ts):
+        p, f = check_jsontestsuite(ts)
+        print("")
+        print("JSONTestSuite y_: %d pass, %d fail" % (p, f))
+        sys.exit(1 if f else 0)
+    else:
+        print("JSONTestSuite not found, skipped")
+        sys.exit(0)

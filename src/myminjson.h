@@ -4,6 +4,7 @@
 #include<memory>
 #include<vector>
 #include<iostream>
+#include<cstdint>
 #include"memorypool.h"
 #include"sax.h"
 constexpr int myjson_IsReference = 256;
@@ -17,6 +18,7 @@ public:
         True,
         Null,
         Number,
+        Int,
         String,
         Array,
         Object
@@ -27,7 +29,6 @@ public:
     explicit JSON(Type t) : type(t) {}
     JSON(Type t, double num) :type(t) {
         valuedouble = num;
-        valueint = static_cast<int>(num);
     };
     JSON(Type t, std::string str) :type(t) {
         valuestring = str;
@@ -49,7 +50,7 @@ public:
     // ===== 读取（const） =====
     Type get_type() const noexcept { return type; }
     double get_valuedouble() const noexcept { return valuedouble; }
-    int get_valueint() const noexcept { return valueint; }
+    int64_t get_valueint() const noexcept { return valueint; }
     const std::string& string_value()const { return valuestring; }
    const std::string& getkey()const
     {
@@ -65,18 +66,24 @@ public:
     void set_key(std::string s)
     {
         //std::cout << "[DEBUG] set_key received = [" << s << "]\n";
+        //std::cout << "[DEBUG] set_key received = [" << s << "]\n";
         key = std::move(s);
     }
-    void set_int(int value)
-    {
-        type = Type::Number;
-        valueint = value;
-    }
-    void set_number(double dval)
+    /*void set_number(double dval)
     {
         type = Type::Number;
         valuedouble = dval;
         valueint = static_cast<int>(dval);
+    }*/
+    void set_double(double dval)
+    {
+        type = Type::Number;
+        valuedouble = dval;
+    }
+    void set_int(int64_t dval)
+    {
+        type = Type::Int;
+        valueint = dval;
     }
     void set_null()
     {
@@ -140,7 +147,7 @@ private:
     std::vector<std::unique_ptr<JSON>> children;
     Type type = Type::Null;
     std::string valuestring;
-    int valueint = 0;
+    int64_t valueint = 0;
     double valuedouble = 0.0;
     std::string key;
     bool from_pool = false;  // 标记是否来自内存池
