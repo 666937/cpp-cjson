@@ -1,16 +1,16 @@
 #pragma once
-#include<functional>
 #include<string>
-class SaxParser {
+class SaxHandler {
 public:
-	std::function<void()>on_object_start;
-	std::function<void()>on_object_end;
-	std::function<void()>on_array_start;
-	std::function<void()>on_array_end;
-	std::function<void()>on_null;
-	std::function<void()>on_document_end;
-	std::function<void(const std::string&)>on_string;
-	std::function<void(const std::string&)>on_key;
-	std::function<void(double)>on_number;
-	std::function<void(bool)>on_bool;
+	virtual ~SaxHandler() = default;
+	virtual void on_object_start()=0;
+	virtual void on_object_end() = 0;
+	virtual void on_array_start() = 0;
+	virtual void on_array_end() = 0;
+	virtual void on_null() = 0;
+	virtual void on_document_end()=0;
+	virtual void on_string(const std::string&)=0;
+	virtual void on_key(const std::string&)=0;
+	virtual void on_number(double)=0;
+	virtual void on_bool(bool)=0;
 };		

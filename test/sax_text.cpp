@@ -1,23 +1,44 @@
 #include"sax.h"
 #include"myminjson.h"
 #include<charconv>
+class MySax :public SaxHandler {
+public:std::string sig;
+	  void on_object_start()override { sig += "obj {"; }
+	  void on_key(const std::string& k)override { sig += "key:" + k + " "; }
+	  void on_string(const std::string& s)override { sig += "str:" + s + " "; }
+	  void on_array_start()override { sig += "arr[ "; }
+	  void on_object_end()override { sig += "}obj"; }
+	  void on_array_end()override { sig += "]arr"; }
+	  void on_bool(bool b)override { sig += b ? "true " : "false "; }
+	  void on_number(double d)override { char b[32]; auto r = std::to_chars(b, b + 32, d); sig.append("num:", 4).append(b, r.ptr - b).append(" ", 1); }
+	  void on_null()override { sig+="null "; }
+	  void on_document_end()override { sig += "</doc>"; }
+
+};
+template<class H>
+class My_H :public SaxHandler {
+	H& h;
+public:
+	My_H(H& obj) :h(obj) {}
+	void on_object_start()override { h.on_object_start(); }
+	void on_object_end()override { h.on_object_end(); }
+	void on_array_start()override { h.on_array_start(); }
+	void on_array_end()override { h.on_array_end(); }
+	void on_key(const std::string& k)override{ h.on_key(k); }
+	void on_string(const std::string& s)override { h.on_string(s); }
+	void on_bool(bool b)override { h.on_bool(b); }
+	void on_number(double d)override { h.on_number(d); }
+	void on_null()override { h.on_null(); }
+	void on_document_end()override { h.on_document_end(); }
+
+};
 static std::string run_sax(const std::string& text, std::size_t&err)
 {
-	std::string sig;
-	SaxParser sp;
-	sp.on_object_start = [&] {sig += "obj {"; };
-	sp.on_key = [&](const std::string& k) { sig += "key:" + k + " "; };
-	sp.on_string = [&](const std::string& s) { sig += "str:" + s + " "; };
-	sp.on_array_start = [&] { sig += "arr[ "; };
-	sp.on_array_end = [&] {sig += "]arr"; };
-	sp.on_object_end = [&] {sig += "}obj"; };
-	sp.on_bool = [&](bool b) { sig += b ? "true " : "false "; };
-	sp.on_number = [&](double d) { char b[32]; auto r = std::to_chars(b, b + 32, d); sig.append("num:", 4).append(b, r.ptr - b).append(" ", 1); };
-	sp.on_null = [&] {sig += "null "; };
-	sp.on_document_end = [&] {sig += "</doc>"; };
+	MySax cp;
+	My_H sp(cp);
 	std::size_t end = JSON::parse_sax(text, sp, err);
-	if (end == std::string_view::npos)sig += "(err)";
-	return sig;
+	if (end == std::string_view::npos)cp.sig += "(err)";
+	return cp.sig;
 }
 int main()
 {

@@ -4,6 +4,7 @@
 #include<memory>
 #include<vector>
 #include<iostream>
+#include<charconv>
 #include<cstdint>
 #include"memorypool.h"
 #include"sax.h"
@@ -131,7 +132,7 @@ public:
     void insert_in_array(size_t idx, std::unique_ptr<JSON> newitem);
     void replace_in_array(size_t idx, std::unique_ptr<JSON> newitem);
     void replace_in_object(std::string key, std::unique_ptr<JSON> newitem);
-    static std::size_t parse_sax(const std::string& text, SaxParser& sp, std::size_t& err_pos);
+    static std::size_t parse_sax(const std::string& text, SaxHandler& sp, std::size_t& err_pos);
     // ===== 友元 =====
     friend std::unique_ptr<JSON>clone(const JSON* item, bool recurse);
     friend std::unique_ptr<JSON> create_null(void);
@@ -163,14 +164,14 @@ struct ParseResult
 
 ParseResult parse(std::string_view input);
 //解析任意json值
-extern size_t parse_value(std::string_view input, size_t pos, JSON& node, size_t& err_pos, int depth, JsonPool* pool = nullptr,SaxParser*sax=nullptr);
-extern size_t parse_array(std::string_view input, size_t pos, JSON& node, size_t& err_pos, int depth, JsonPool* pool = nullptr, SaxParser* sax = nullptr);
-extern size_t parse_object(std::string_view input, size_t pos, JSON& node, size_t& err_pos, int depth, JsonPool* pool = nullptr, SaxParser* sax = nullptr);
-extern size_t parse_number(std::string_view input, size_t pos, JSON& node, size_t& err_pos, SaxParser* sax=nullptr);
+extern size_t parse_value(std::string_view input, size_t pos, JSON& node, size_t& err_pos, int depth, JsonPool* pool = nullptr,SaxHandler*sax=nullptr);
+extern size_t parse_array(std::string_view input, size_t pos, JSON& node, size_t& err_pos, int depth, JsonPool* pool = nullptr, SaxHandler* sax = nullptr);
+extern size_t parse_object(std::string_view input, size_t pos, JSON& node, size_t& err_pos, int depth, JsonPool* pool = nullptr, SaxHandler* sax = nullptr);
+extern size_t parse_number(std::string_view input, size_t pos, JSON& node, size_t& err_pos, SaxHandler* sax=nullptr);
 //将 cJSON 节点转换为字符串（分发到具体类型的打印函数）
 extern  void print_value(JSON& item, int depth, int fmt, std::string& out);
 //获得数组长度vector
-extern size_t array_size(JSON* array);
+extern size_t array_size(const JSON* array);
 //获得特定的节点
 extern const JSON* get_array_item(const JSON* children, size_t idx);
 //获得特定的节点内容按键名查找
@@ -213,7 +214,7 @@ extern std::string to_string(JSON& node);
 //json打印美化
 extern std::string to_string_pretty(JSON& node);
 template<typename T>
-size_t parse_string(std::string_view input, size_t pos, T&& node, size_t& err_pos,SaxParser*sax=nullptr);
+size_t parse_string(std::string_view input, size_t pos, T&& node, size_t& err_pos,SaxHandler*sax=nullptr);
 
 JSON* create_null(JsonPool& pool);
 JSON* create_bool(JsonPool& pool, bool value);
