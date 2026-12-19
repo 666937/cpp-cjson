@@ -3,6 +3,7 @@ namespace myjson {//类型获取并转换成字符串格式
     std::string type_name(const JSON& v)
     {
         switch (v.get_type()) {
+        case JSON::Type::Int:
         case JSON::Type::Number: return "number";
         case JSON::Type::String: return "string";
         case JSON::Type::True:
@@ -13,6 +14,36 @@ namespace myjson {//类型获取并转换成字符串格式
         default: return "error";
         }
     }
+    //数字转字符串
+    void help(const JSON& item, std::string &out)
+    {
+        auto type = item.get_type();
+        if (type == JSON::Type::Number)
+        {
+            const double min_val = item.get_valuedouble();
+            char buf[32];   
+            const auto res = std::to_chars(buf, buf + sizeof(buf), min_val);
+            if (res.ec != std::errc{})
+            {// 只可能是 buffer 太小；nan/inf 在解析阶段就被 from_chars 拒了
+                out.append("null");
+                return;
+            }
+            out.append(buf, static_cast<std::size_t>(res.ptr - buf));
+        }
+        else
+        {
+            const int64_t data_val = item.get_valueint();
+            char buf[32];
+            const auto res = std::to_chars(buf, buf + sizeof(buf), data_val);
+            if (res.ec != std::errc{})
+            {
+                out.append("null");
+                return;
+            }
+            out.append(buf, static_cast<std::size_t>(res.ptr - buf));
+        }
+    }
+
     //data：“当前这一层要被检查的数据”
     // ——注意是“当前层”，递归进去后传的是子节点，不是整个数据
    //schema：“当前这一层的规则”
@@ -47,6 +78,9 @@ namespace myjson {//类型获取并转换成字符串格式
     {
         const JSON* t1 = get_object_item(&schema, "type");//查找两个名称
         const JSON* t2 = get_object_item(&schema, "properties");
+        const JSON* min_mode = get_object_item(&schema, "minimum");
+        const JSON*item_mode = get_object_item(&schema, "items");
+        const JSON* maxlength_mode = get_object_item(&schema, "maxLength");
         if (t1)//只做检查
         {
             if (t1->get_type() != JSON::Type::String)
@@ -80,19 +114,142 @@ namespace myjson {//类型获取并转换成字符串格式
                         continue;
                     }
                     const JSON* datachild = get_object_item(&data, key);//然后再次查数据
-                      
-                   if (datachild == nullptr)
-                   {
-                       const JSON* req = get_object_item(schemachild.get(), "required");
-                       if (req && req->get_type() == JSON::Type::True)
-                       {
-                           err.push_back({ path + "." + key, "missing required property" });
-                       }
-                       continue;
-                   }    
+
+                    if (datachild == nullptr)
+                    {
+                        const JSON* req = get_object_item(schemachild.get(), "required");
+                        if (req && req->get_type() == JSON::Type::True)
+                        {
+                            err.push_back({ path + "." + key, "missing required property" });
+                        }
+                        continue;
+                    }
                     std::string newpath = path + "." + key;
                     validate_p(*datachild, *schemachild, newpath, err);//都通过继续递归
                 }
+            }
+        }
+        if (min_mode)//最小值期限minimum的判断
+        {
+            if (min_mode->get_type() != JSON::Type::Number && min_mode->get_type() != JSON::Type::Int)
+            {
+                err.push_back({ path, "minimum must be number" });
+            }
+            else
+            {
+                if (min_mode->get_type() == JSON::Type::Number&& data.get_type() == JSON::Type::Number)
+                {
+                    double min_val = 0.0, data_val = 0.0;
+                    min_val = min_mode->get_valuedouble();
+                    data_val = data.get_valuedouble();
+                    std::string c1, c2;
+                    help(*min_mode, c1);
+                    help(data, c2);
+                    if (data_val < min_val)
+                    {
+                        err.push_back({ path, c2 + " is less than minimum " + c1 });
+                    }
+                }
+                else  if (min_mode->get_type() == JSON::Type::Int&& data.get_type() == JSON::Type::Int)
+                {
+                    int64_t min_val = 0, data_val = 0;
+                    min_val = min_mode->get_valueint();
+                    data_val = data.get_valueint();
+                    std::string c1, c2;
+                   help(*min_mode, c1);
+                   help(data, c2);
+                    if (data_val < min_val)
+                    {
+                        err.push_back({ path, c2 + " is less than minimum " + c1 });
+                    }
+                }
+                else  if (min_mode->get_type() == JSON::Type::Int && data.get_type() == JSON::Type::Number)
+                {
+                    int64_t min_val = 0,tmp=0;
+                    double data_val = 0.0,data_val_tmp=0.0;
+                    min_val = min_mode->get_valueint();
+                    data_val = data.get_valuedouble();
+                    std::string c1, c2;
+                    help(*min_mode, c1);
+                    help(data, c2);
+                    tmp = static_cast<int64_t>(data_val);
+                    data_val_tmp = data_val - tmp;
+                   if (min_val> tmp)
+                   {
+                      err.push_back({ path, c2 + " is less than minimum " + c1 });
+                   }
+                   else if (tmp == min_val && data_val_tmp <0.0)
+                   {
+                       err.push_back({ path, c2 + " is less than minimum " + c1 });
+                   }
+
+                }
+                else  if (min_mode->get_type() == JSON::Type::Number && data.get_type() == JSON::Type::Int)
+                {
+                    int64_t data_val = 0,tmp=0;
+                    double min_val = 0.0,min_val_tmp=0.0;
+                    data_val = data.get_valueint();
+                    min_val = min_mode->get_valuedouble();
+                    std::string c1, c2;
+                    help(*min_mode, c1);
+                    help(data, c2);
+                    tmp = static_cast<int64_t>(min_val);
+                    min_val_tmp = min_val - tmp;
+                    if (tmp >data_val)
+                    {
+                        err.push_back({ path, c2 + " is less than minimum " + c1 });
+                    }
+                    else if (tmp == data_val && min_val_tmp >0.0)
+                    {
+                        err.push_back({ path, c2 + " is less than minimum " + c1 });
+                    }
+                    
+                }
+            }
+        }
+        if (item_mode)
+        {
+            if (item_mode->get_type() != JSON::Type::Object)
+            {
+                err.push_back({ path, "invalid schema: type must be object" });
+                return;
+            }
+            if (data.get_type() == JSON::Type::Array)
+            {
+                std::size_t item_array_size = data.getchildren().size();
+                for (std::size_t i = 0; i < item_array_size; i++)
+                {
+                    
+                    std::string v = std::to_string(i);
+                    std::string newpath = path + "[" + v + "]";
+                    validate_p(*data.getchildren()[i], *item_mode, newpath, err);
+                }
+            }
+        }
+        if (maxlength_mode)
+        {
+            if (maxlength_mode->get_type() != JSON::Type::Int)
+            {
+                err.push_back({ path, "maxLength must be number" });
+            }
+            else if (data.get_type() == JSON::Type::String)
+            {
+                int count = 0;
+                for (char ch :data.string_value())
+                {
+                    unsigned char sh = static_cast<unsigned char>(ch);
+                    if (sh >= 128 && sh <= 191)
+                    {
+                        continue;
+                    }
+                    else
+                        count++;
+                }
+                if (count > static_cast<std::size_t>(maxlength_mode->get_valueint()))
+                {
+                    err.push_back({ path, "string too long" });
+                }
+                
             }
         }
     }

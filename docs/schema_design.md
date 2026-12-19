@@ -5,12 +5,13 @@
 支持：
   type       — "object" / "array" / "string" / "number" / "boolean" / "null"
   required   — 数组，列对象必有的键
-  minimum    — 数字下限（仅 number）
+  minimum    — 数字下限（number / int，含跨类型比较）
   properties — 对象各键的子规则（递归）
   items      — 数组元素的子规则（递归）
+maxLength  — 字符串最大长度（按 Unicode 字符数，中文算 1）
 
 明确不做（防止加戏，做到 P3 结束都不加）：
-  pattern / oneOf / anyOf / $ref / maxLength / format / enum
+  pattern / oneOf / anyOf / $ref / format / enum
 
 ## 2. 错误信息格式
 
@@ -18,6 +19,7 @@ $.age: expected number, got string
 $.user.name: required property missing
 $.scores[2]: 15.5 is less than minimum 0
 $.tags[1]: expected string, got object
+$.name: string too long
 
 格式规则：$<路径>: <描述>
   对象键用 .键名（$.user.name）
@@ -35,7 +37,7 @@ $.tags[1]: expected string, got object
 - schema 的 type 值拼错（如 "strng"）→ 算 schema 自身非法，报
   "schema error: unknown type"，rc=4（简单处理，不细分新退出码）
 - 数据缺键且键不在 required 里 → 放行
-- minimum 只对 number 生效；对 string 写 minimum → 忽略，不报错
+- minimum 只对 number / int 生效；对 string 写 minimum → 忽略，不报错
   （宽容策略，写进文档就不会写代码时纠结）
 
 ## 4. 验收标准

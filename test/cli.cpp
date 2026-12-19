@@ -44,7 +44,7 @@ int main(int argc,char*argv[])
 			std::cerr << e.path << ": " << e.msg << '\n';
 
 		}
-		return 3;
+		return 4;
 	}
 //jsoncli data.json --pretty  
 	//判断文件名和后缀
