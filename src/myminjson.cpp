@@ -118,7 +118,7 @@ size_t parse_number(std::string_view input, size_t pos, JSON& node, size_t& err_
 			}
 		}
 
-		if (sax)sax->on_number(d2);
+		if (sax)sax->on_integer(d2);
 		if (sax)return i;
 		node.set_int(d2);
 		return i;
@@ -990,7 +990,7 @@ void JSON::replace_in_object(std::string key, std::unique_ptr<JSON> newitem)
 		if (vec[i]->getkey() == key)
 		{
 			newitem->set_key(std::move(key));
-			replace_in_array( i, std::move(newitem));
+			vec[i]= std::move(newitem);
 			return;
 		}
 	}

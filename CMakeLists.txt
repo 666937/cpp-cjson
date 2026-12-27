@@ -78,7 +78,12 @@ target_link_libraries(reset_test PRIVATE myminjson)
 set_target_properties(reset_test PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
 )
-
+#=================replace===========
+add_executable(replace_test test/replace_test.cpp "src/sax.h")
+target_link_libraries(replace_test PRIVATE myminjson)
+set_target_properties(replace_test PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
+)
 
 # ========== round-trip consistency test ==========
 add_executable(roundtrip test/roundtrip.cpp  "src/sax.h" )

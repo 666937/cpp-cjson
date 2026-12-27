@@ -11,6 +11,7 @@ public:std::string sig;
 	  void on_array_end()override { sig += "]arr"; }
 	  void on_bool(bool b)override { sig += b ? "true " : "false "; }
 	  void on_number(double d)override { char b[32]; auto r = std::to_chars(b, b + 32, d); sig.append("num:", 4).append(b, r.ptr - b).append(" ", 1); }
+	  void on_integer(std::int64_t i)override { char b[32]; auto r = std::to_chars(b, b + 32, i); sig.append("num:", 4).append(b, r.ptr - b).append(" ", 1); }
 	  void on_null()override { sig+="null "; }
 	  void on_document_end()override { sig += "</doc>"; }
 
@@ -28,6 +29,7 @@ public:
 	void on_string(const std::string& s)override { h.on_string(s); }
 	void on_bool(bool b)override { h.on_bool(b); }
 	void on_number(double d)override { h.on_number(d); }
+	void on_integer(std::int64_t i)override { h.on_integer(i); }
 	void on_null()override { h.on_null(); }
 	void on_document_end()override { h.on_document_end(); }
 
@@ -54,6 +56,7 @@ int main()
 		{ "{\"a\":1,}",                      "obj {key:a num:1 (err)" },
 		{ "[1,2] trailing",                  "arr[ num:1 num:2 ]arr(err)" },
 		{ "",                                "(err)" },
+		{ "9007199254740993", "num:9007199254740993 </doc>" },
 	};
 	const int total = (int)(sizeof(cases) / sizeof(cases[0]));
 	int pass = 0;

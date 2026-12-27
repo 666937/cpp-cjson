@@ -1,3 +1,6 @@
+#ifdef _WIN32
+#include <windows.h>
+#endif
 #include "myminjson.h"
 #include "sax.h"
 #include <chrono>
@@ -18,6 +21,7 @@ struct CountSax : public SaxHandler {
     void on_string(const std::string&) override { ++count; }
     void on_key(const std::string&) override { ++count; }
     void on_number(double) override { ++count; }
+    void on_integer(std::int64_t)override {++count;}
     void on_bool(bool) override { ++count; }
 };
 
@@ -29,6 +33,9 @@ static std::string read_file(const std::string& path) {
 }
 
 int main(int argc, char* argv[]) {
+    #ifdef _WIN32
+        SetConsoleOutputCP(CP_UTF8);
+    #endif
     if (argc < 2) {
         std::cerr << "usage: " << argv[0] << " <json file> [runs]\n";
         return 2;
