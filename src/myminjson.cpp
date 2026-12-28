@@ -34,14 +34,15 @@ size_t parse_number(std::string_view input, size_t pos, JSON& node, size_t& err_
 	if (pos >= input.size()) { err_pos = pos; return std::string_view::npos; }
 
 	size_t i = pos;
-
+	bool is_f = false;
 	// 1. 可选负号
-	if (i < input.size() && input[i] == '-') ++i;
+	if (i < input.size() && input[i] == '-') { ++i;   is_f = true; }
 
 	// 2. 整数部分：必须至少有一位数字
 	if (i >= input.size()) { err_pos = i; return std::string_view::npos; }
 
 	if (input[i] == '0') {
+		if (is_f)is_float = true;
 		++i;
 		// 前导零：0 后面不能跟数字
 		if (i < input.size() && input[i] >= '0' && input[i] <= '9') {
@@ -75,7 +76,7 @@ size_t parse_number(std::string_view input, size_t pos, JSON& node, size_t& err_
 		while (i < input.size() && input[i] >= '0' && input[i] <= '9') ++i;
 		is_float= true;
 	}
-
+	
 	// 5. 格式合法，用 from_chars 
 	double d1 = 0.0;
 	int64_t d2 = 0;
@@ -105,19 +106,8 @@ size_t parse_number(std::string_view input, size_t pos, JSON& node, size_t& err_
 		auto [ptr, ec] = std::from_chars(input.data() + pos, input.data() + i, d2);
 
 		if (ec != std::errc{}) {
-			if (ec == std::errc::result_out_of_range) {
-				// 下溢：归 0，接受（往下走）
-				auto [ptr, ec] = std::from_chars(input.data() + pos, input.data() + i, d1);
-				if (sax)sax->on_number(d1);
-				if (sax)return i;
-				node.set_double(d1);
-				return i;
-			}
-			else {
 				err_pos = pos; return std::string_view::npos;  // 上溢或其它错误：拒绝
-			}
 		}
-
 		if (sax)sax->on_integer(d2);
 		if (sax)return i;
 		node.set_int(d2);
