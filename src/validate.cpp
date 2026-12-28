@@ -76,11 +76,13 @@ namespace myjson {//类型获取并转换成字符串格式
     }
     void validate_p(const JSON& data, const JSON& schema, std::string& path, std::vector<ValidationError>& err)//递归检查
     {
-        const JSON* t1 = get_object_item(&schema, "type");//查找两个名称
-        const JSON* t2 = get_object_item(&schema, "properties");
-        const JSON* min_mode = get_object_item(&schema, "minimum");
-        const JSON*item_mode = get_object_item(&schema, "items");
-        const JSON* maxlength_mode = get_object_item(&schema, "maxLength");
+        // 从 schema 里取各个关键字对应的「规则」，取不到就是 nullptr（表示没有这条规则）
+        const JSON* t1 = get_object_item(&schema, "type");          // type：数据的类型要求
+        const JSON* t2 = get_object_item(&schema, "properties");    // properties：对象各字段的子规则
+        const JSON* min_mode = get_object_item(&schema, "minimum"); // minimum：数字最小值下限
+        const JSON* item_mode = get_object_item(&schema, "items");  // items：数组元素的子规则
+        const JSON* maxlength_mode = get_object_item(&schema, "maxLength"); // maxLength：字符串最大长度
+        const JSON* req = get_object_item(&schema, "required");     // required：必须存在的键列表（数组）
         if (t1)//只做检查
         {
             if (t1->get_type() != JSON::Type::String)
@@ -90,6 +92,13 @@ namespace myjson {//类型获取并转换成字符串格式
             }
             const std::string& expected = t1->string_value();//获取预期type名称
             std::string actual = type_name(data);//实际type名称
+            if (expected != "object" && expected != "array" && expected != "string"
+                && expected != "number" && expected != "boolean" && expected != "null")
+            {
+                err.push_back({ path, "invalid schema: unknown type" });
+                return;
+            }
+
             if (actual != expected) {
                 err.push_back({ path, "expected " + expected + ", got " + actual });
                 return;
@@ -117,16 +126,30 @@ namespace myjson {//类型获取并转换成字符串格式
 
                     if (datachild == nullptr)
                     {
-                        const JSON* req = get_object_item(schemachild.get(), "required");
-                        if (req && req->get_type() == JSON::Type::True)
-                        {
-                            err.push_back({ path + "." + key, "missing required property" });
-                        }
                         continue;
                     }
                     std::string newpath = path + "." + key;
                     validate_p(*datachild, *schemachild, newpath, err);//都通过继续递归
                 }
+            }
+        }
+        if (req)
+        {
+            if (req->get_type() != JSON::Type::Array)
+            {
+                err.push_back({ path,"required must be array" });
+            }
+            else
+            {
+                const auto& req_children = req->getchildren();
+                for (const auto& req_child : req_children)
+                {
+                    std::string str = req_child->string_value();
+                    if (get_object_item(&data, str) == nullptr) {
+                        err.push_back({ path, "missing required property: " + str });
+                    }
+                }
+                    
             }
         }
         if (min_mode)//最小值期限minimum的判断
