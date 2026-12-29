@@ -84,15 +84,21 @@ size_t parse_number(std::string_view input, size_t pos, JSON& node, size_t& err_
 		auto [ptr, ec] = std::from_chars(input.data() + pos, input.data() + i, d1);
 
 		if (ec != std::errc{}) {
-			if (ec == std::errc::result_out_of_range && d1 == 0.0) {
-				// 下溢：归 0，接受（往下走）
-				if (sax )sax->on_number(d1);
-				if (sax)return i;
-				node.set_double(d1);
-				return i;
+			if (ec == std::errc::result_out_of_range) {
+				//上溢：超出则退出
+				if (std::isinf(d1))
+				{
+					err_pos = pos; return std::string_view::npos;
+				}// 下溢：归 0，接受（往下走）
+				else {
+					if (sax)sax->on_number(d1);
+					if (sax)return i;
+					node.set_double(d1);
+					return i;
+				}
 			}
 			else {
-				err_pos = pos; return std::string_view::npos;  // 上溢或其它错误：拒绝
+				err_pos = pos; return std::string_view::npos;  // 其它错误：拒绝
 			}
 		}
 

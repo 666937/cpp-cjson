@@ -44,36 +44,28 @@ namespace myjson {//类型获取并转换成字符串格式
         }
     }
 
+    
+    int compare(int64_t a, double b)
+    {
+        //判断int64_t上下限
+        if (b >= 9223372036854775808.0) return -1;   // 2^63，超出上界
+        if (b < -9223372036854775808.0) return 1;    // -2^63，超出下界
+        //获取整数
+        int64_t b_int = static_cast<int64_t>(b);
+        if(a<b_int)return -1;
+        if (a > b_int)return 1;
+        //获取小数
+        double b_frac = b - b_int;
+        if (b_frac > 0)return-1;
+        if (b_frac < 0)return 1;
+        return 0;
+    }
     //data：“当前这一层要被检查的数据”
     // ——注意是“当前层”，递归进去后传的是子节点，不是整个数据
    //schema：“当前这一层的规则”
    // ——同样，递归时传子 schema
     // path 是 JSON 路径
     // ——描述“错误发生在数据树的哪个位置”的字符串
-    std::vector<ValidationError>validate(const JSON& data, const JSON& schema)//检查类型错误并写入返回
-    {
-        std::vector<ValidationError>err;//错误内容
-        if (schema.get_type() != JSON::Type::Object)
-        {
-            err.push_back({ "$", "invalid schema: schema must be an object" });
-            return err;
-        }
-        const JSON* t = get_object_item(&schema, "type");//获取type里面的对应名称
-        if (t == nullptr)
-        {
-            return err;
-        }
-        if (t->get_type() != JSON::Type::String) {//判断字符因为里面只有字符，数字和object目前
-            err.push_back({ "$", "invalid schema: type must be string" });
-            return err;
-        }
-        const std::string& expected = t->string_value();
-        std::string actual = type_name(data);
-        if (actual != expected) {
-            err.push_back({ "$", "expected " + expected + ", got " + actual });
-        }
-        return err;
-    }
     void validate_p(const JSON& data, const JSON& schema, std::string& path, std::vector<ValidationError>& err)//递归检查
     {
         // 从 schema 里取各个关键字对应的「规则」，取不到就是 nullptr（表示没有这条规则）
@@ -144,6 +136,11 @@ namespace myjson {//类型获取并转换成字符串格式
                 const auto& req_children = req->getchildren();
                 for (const auto& req_child : req_children)
                 {
+                    if (req_child->get_type() != JSON::Type::String)
+                    {
+                        err.push_back({ path, "required must be a string array " });
+                        continue;
+                    }
                     std::string str = req_child->string_value();
                     if (get_object_item(&data, str) == nullptr) {
                         err.push_back({ path, "missing required property: " + str });
@@ -188,41 +185,29 @@ namespace myjson {//类型获取并转换成字符串格式
                 }
                 else  if (min_mode->get_type() == JSON::Type::Int && data.get_type() == JSON::Type::Number)
                 {
-                    int64_t min_val = 0,tmp=0;
-                    double data_val = 0.0,data_val_tmp=0.0;
+                    int64_t min_val = 0;
+                    double data_val = 0.0;
                     min_val = min_mode->get_valueint();
                     data_val = data.get_valuedouble();
                     std::string c1, c2;
                     help(*min_mode, c1);
                     help(data, c2);
-                    tmp = static_cast<int64_t>(data_val);
-                    data_val_tmp = data_val - tmp;
-                   if (min_val> tmp)
-                   {
-                      err.push_back({ path, c2 + " is less than minimum " + c1 });
-                   }
-                   else if (tmp == min_val && data_val_tmp <0.0)
-                   {
-                       err.push_back({ path, c2 + " is less than minimum " + c1 });
-                   }
+                    if (compare(min_val, data_val) == 1)
+                    {
+                        err.push_back({ path, c2 + " is less than minimum " + c1 });
+                    }
 
                 }
                 else  if (min_mode->get_type() == JSON::Type::Number && data.get_type() == JSON::Type::Int)
                 {
-                    int64_t data_val = 0,tmp=0;
-                    double min_val = 0.0,min_val_tmp=0.0;
+                    int64_t data_val = 0;
+                    double min_val = 0.0;
                     data_val = data.get_valueint();
                     min_val = min_mode->get_valuedouble();
                     std::string c1, c2;
                     help(*min_mode, c1);
                     help(data, c2);
-                    tmp = static_cast<int64_t>(min_val);
-                    min_val_tmp = min_val - tmp;
-                    if (tmp >data_val)
-                    {
-                        err.push_back({ path, c2 + " is less than minimum " + c1 });
-                    }
-                    else if (tmp == data_val && min_val_tmp >0.0)
+                    if (compare(data_val,min_val)==-1)
                     {
                         err.push_back({ path, c2 + " is less than minimum " + c1 });
                     }

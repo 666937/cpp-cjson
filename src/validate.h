@@ -1,5 +1,7 @@
 #pragma once
 #include"myminjson.h"
+#include<limits>
+#include<cstdint>
 #include<variant>
 //schema测试头文件
 namespace myjson {//专属命名空间
@@ -8,6 +10,6 @@ struct ValidationError{
     std::string path;   
     std::string msg;    
 };//错误的路径和错误类型
-std::vector<ValidationError> validate(const JSON& data, const JSON& schema);//
+int compare(int64_t a, double b);
 void validate_p(const JSON& data,const JSON& schema,std::string& path,std::vector<ValidationError>& err);
 }
