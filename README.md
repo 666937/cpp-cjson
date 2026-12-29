@@ -75,18 +75,28 @@ DOM vs SAX（7.46 MB，50 次）：
 
 > SAX 不建树，快约 2 倍。
 
+### Benchmark 环境
+
+- 机器：联想笔记本，Intel Core Ultra 处理器，32 GB 内存
+- 系统：Windows 11
+- 编译器：MSVC 14.44（Visual Studio 2022 17.14），`/O2`
+- 数据：7.46 MB 的 `big.json`（由 `gen_bench.py` 生成）
+- 方法：每组 50 次取平均
+
+复现命令：
+
+```bash
+cmake --preset vs-release
+cmake --build build/release --config Release
+build/release/bin/Release/jsonbench.exe build/big.json 50   # DOM
+build/release/bin/Release/sax_bench.exe build/big.json 50   # SAX
+```
+
 ## 测试
 
 - JSONTestSuite 标准符合性：283/283（含强制内存池路径回归）
 - Round-trip 一致性：95/95
-- SAX 正确性：8/8
+- SAX 正确性：9/9
 - 内存池 reset 边界：3/3
-- AddressSanitizer：全量测试零报告
-- Fuzz：20000 例随机变异输入，0 crash 0 hang（ASan 构建）
-
-
-
-- JSONTestSuite 标准符合性：283/283（含强制内存池路径回归）
-- Round-trip 一致性：95/95
 - AddressSanitizer：全量测试零报告
 - Fuzz：20000 例随机变异输入，0 crash 0 hang（ASan 构建）
