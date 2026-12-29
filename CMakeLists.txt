@@ -19,6 +19,7 @@ endif()
 set(MYJSON_POOL_THRESHOLD "65536" CACHE STRING
     "池启用阈值(字节)：65536=默认 | 0=强制全走池(回归测试) | SIZE_MAX=完全关池(基准对比)")
 
+
 add_library(myminjson STATIC
     src/myminjson.h
     src/myminjson.cpp
@@ -33,7 +34,12 @@ target_compile_definitions(myminjson PRIVATE MYJSON_POOL_THRESHOLD=${MYJSON_POOL
 
 if(MYJSON_ASAN)
     # PUBLIC：库和所有链接它的 exe 都启用 ASan 插桩
-    target_compile_options(myminjson PUBLIC /fsanitize=address)
+   if(MSVC)
+        target_compile_options(myminjson PUBLIC /fsanitize=address)
+    else()
+        target_compile_options(myminjson PUBLIC -fsanitize=address -fno-omit-frame-pointer)
+        target_link_options(myminjson PUBLIC -fsanitize=address)
+    endif()
 endif()
 
 add_executable(myminjson_test test/main.cpp  "src/sax.h" )
@@ -102,3 +108,8 @@ target_link_libraries(sax_test PRIVATE myminjson)
 set_target_properties(sax_test PROPERTIES
 RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
 )
+enable_testing()
+
+add_test(NAME sax_test COMMAND sax_test)
+add_test(NAME reset_test COMMAND reset_test)
+add_test(NAME replace_test COMMAND replace_test)
